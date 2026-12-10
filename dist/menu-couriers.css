@@ -19,6 +19,12 @@
   pointer-events: none;
 }
 .shell-dialog .dialog-body #shellHeading { margin-right: 31px; }
+.shell-dialog .creator-credit #shellHeading {
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  margin-right: 0;
+  font-size: clamp(17px, 5.6vw, 32px);
+}
 .shell-dialog .home-copy #shellHeading { margin-right: 0; }
 #chapterPanel .ch-heading #chapter-panel-title { max-width: none; margin-right: 6px; }
 .atlas-dialog .atlas-header #shellHeading { flex: 1; margin-right: 0; }
