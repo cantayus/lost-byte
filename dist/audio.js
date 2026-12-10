@@ -144,21 +144,21 @@
     } else blend(deck);
   }
 
-  async function unlock() {
-    if (levels.muted || hidden()) return false;
+  async function unlock(fromGesture = true) {
+    if (levels.muted || hidden() || (!fromGesture && !audible())) return false;
     try {
       if (!ctx && !setup()) return false;
       const ready = ctx.state === 'running' ? null : ctx.resume();
       // Issue both play() calls inside the same trusted gesture. The standby
       // player is connected at zero gain; stop it as soon as it is unlocked.
-      if (!primed && audible()) {
+      if (fromGesture && !primed && audible()) {
         primed = true;
         const standby = decks.find(deck => deck !== target);
         standby.media.play().then(() => {
           if (standby !== target && standby !== live) standby.media.pause();
         }).catch(error => { if (error.name === 'NotAllowedError') primed = false; });
       }
-      syncPlayback(true);
+      syncPlayback(fromGesture);
       if (ready) await ready;
       syncPlayback();
       return ctx.state === 'running';

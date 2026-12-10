@@ -1111,6 +1111,13 @@
       { capture: true },
     );
   applySettings();
+  function startCampusMusic() {
+    if (document.hidden) return;
+    document.removeEventListener('visibilitychange', startCampusMusic);
+    if (!quietPreview && !soundMuted() && !inGame) audio('unlock', false);
+  }
+  if (document.hidden) document.addEventListener('visibilitychange', startCampusMusic);
+  else startCampusMusic();
   updateContinue();
   function openCollectionLink() {
     if(inGame)return;
