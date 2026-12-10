@@ -43,7 +43,7 @@ def export(destination):
     scripts = [inline_script(path) for path in script_tag.findall(page)]
     page = script_tag.sub("", page)
     page = re.sub(
-        r'(src|href|data-menu|data-recovery|data-cadence|data-early|data-later|data-plate|data-backplane-early|data-backplane-later)="(assets/[^"]+)"',
+        r'(src|href|data-score|data-menu|data-recovery|data-cadence|data-early|data-later|data-plate|data-backplane-early|data-backplane-later)="(assets/[^"]+)"',
         lambda m: m[1] + '="' + asset_url(m[2]) + '"',
         page,
     )

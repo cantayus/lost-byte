@@ -210,8 +210,17 @@ function acceptLearning(id, i) {
   assert.equal(st().wallet, wallet + (order.includes(id) ? 0 : 25));
   G.resume();
 }
+function checkBacktrack(i,area){
+  const start=p(i).x, objective=p(i).guide;
+  G.action(i,'left',true);step(12);G.action(i,'left',false);step(12);
+  assert(p(i).x<start-18,'left moves across the entry deck of '+area);
+  assert.equal(G.snapshot().players[i].face,-1);
+  assert.equal(p(i).guide.kind,objective.kind);
+  assert(p(i).guide.x>p(i).x,'the course continues ahead after exploring to the left');
+}
 async function complete(area, i = 0, preset = 'Explorer') {
   let startDeaths = p(i).deaths;
+  checkBacktrack(i,area);
   for (let index = st().chapterStep; index < 4; index++) {
     let q = machines.course(area, p(i).era, preset.toLowerCase()),
       o = q.objs.find((o) => o.kind === 'partStation' && o.index === index);
@@ -275,6 +284,7 @@ async function complete(area, i = 0, preset = 'Explorer') {
 async function freshHarbor(){
   G.start({chapter:'harbor',hero:'nova',settings:{preset:'Explorer',stationMode:'quick'}});
   step(12);
+  checkBacktrack(0,'harbor');
   const stations=[], published=[], stamps=[];
   const observe=({detail})=>published.push({...detail,x:p().x,round:st().boss.round});
   window.addEventListener('harbor:correct',observe);
@@ -313,7 +323,7 @@ async function freshHarbor(){
   assert.deepEqual(published.filter(c=>c.kind==='dispatch').map(c=>c.label),['TRAIN dispatched','SHIP dispatched','SHIP dispatched']);
   acceptLearning('harbor',0);
   assert(st().boss.cleared && st().clearedChapters.includes('harbor'));
-  console.log('PASS fresh Harbor on foot through both mail routes, all three Packet Yard repairs, both time anchors and all three Zip manifests.');
+  console.log('PASS free leftward travel and fresh rightward Harbor course through both mail routes, all three Packet Yard repairs and all three Zip manifests.');
 }
 (async () => {
   G.start({ chapter: names[0], coop: true, settings: { preset: 'Explorer' } });
