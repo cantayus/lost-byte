@@ -55,7 +55,11 @@ const sound=bus.DriftAudio, by=source=>players.find(p=>p.src===source),
   heard=p=>!p.paused && p.output.value>0, settle=async()=>{await Promise.resolve();pendingTimers.splice(0).forEach(fn=>fn());};
 (async()=>{
   assert.equal(await sound.unlock(),false);
-  sound.configure({muted:false});await sound.unlock();by('campus').decoded();assert(heard(by('campus')));
+  sound.configure({muted:false});await sound.unlock(false);
+  by('campus').decoded();assert(heard(by('campus')));
+  assert(course.paused && sound.needsGesture(),'startup must reserve standby priming for a gesture');
+  by('campus').currentTime=3;await sound.unlock();
+  assert.equal(by('campus').currentTime,3,'the first gesture must not restart a playing menu');
   sound.scene('play');
   assert(heard(by('campus')),'the title keeps playing while the course loads');
   course.decoded();await settle();assert(heard(course));assert.equal(course.currentTime,12*(4*60/154));
