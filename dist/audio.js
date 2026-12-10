@@ -4,7 +4,7 @@
   const levels = { music: 0.65, effects: 0.8, lowMix: false, muted: true, characterSounds:true };
   const recording = document.getElementById('courierScore');
   const scores = new Map(Array.from(
-    document.getElementById('atlasPlates').content.querySelectorAll('[data-score]'),
+    ['atlasPlates', 'routeScores'].flatMap(id => Array.from(document.getElementById(id).content.querySelectorAll('[data-score]'))),
     plate => [plate.dataset.world, { src:plate.dataset.score, rivalAt:Number(plate.dataset.rivalAt) }],
   ));
   const interludes = {title:recording.dataset.menu, recovery:recording.dataset.recovery, win:recording.dataset.cadence};
@@ -168,9 +168,10 @@
     } catch { return false; }
   }
 
-  function scene(name, chapterId = chapter) {
+  function scene(name, chapterId = chapter, area) {
     if (!validScenes.has(name)) return;
     const isCourse = name === 'play' || name === 'boss';
+    if (name === 'play' && chapterId === 'harbor' && scores.has(area)) chapterId = area;
     const changedChapter = isCourse && scores.has(chapterId) && chapterId !== chapter;
     if (name === current && !changedChapter) return;
     if (!isCourse) stopWind();
