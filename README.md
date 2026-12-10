@@ -14,13 +14,17 @@ The game runs directly from `dist/`. The Node.js checks in `scripts/` cover move
 
 ## Rebuild the chapter music
 
-The playable game includes ten stereo recordings. Each chapter introduces a melody during exploration and brings it back in a new arrangement when the hardware rival appears. To render the scores from their notation, use Python with NumPy and SciPy, and put FFmpeg on your path. Run these commands from the repository root.
+The playable game includes ten chapter recordings and six shorter Harbor course themes. Each chapter introduces a melody during exploration and brings it back in a new arrangement when the hardware rival appears. To render the scores from their notation, use Python with NumPy and SciPy, and put FFmpeg on your path. Run these commands from the repository root.
 
 ```sh
 python3 scripts/fetch-score-samples.py /tmp/lost-byte-instruments
 python3 scripts/compose-chapters.py dist/assets --samples /tmp/lost-byte-instruments
 node scripts/check-score.cjs --stamp
 ```
+
+Use `scripts/compose-harbor-courses.py` with the same output and sample directories to render the six Harbor course pieces. Run the revision check again after changing any recording.
+
+[Watch the one-minute trailer](https://cantayus.github.io/lost-byte/lost-byte-gameplay-trailer.mp4)
 
 ## Credits
 
