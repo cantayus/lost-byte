@@ -1,0 +1,11 @@
+.DS_Store
+.env
+.env.*
+.openai/
+.codex/
+node_modules/
+__pycache__/
+*.pyc
+*.log
+/outputs/
+/lost-byte-offline.html
