@@ -14,11 +14,12 @@ The game runs directly from `dist/`. The Node.js checks in `scripts/` cover move
 
 ## Rebuild the chapter music
 
-The playable game includes the finished stereo tracks. To render the scores from their notation, use Python with NumPy and SciPy, and put FFmpeg on your path. Run these commands from the repository root.
+The playable game includes ten stereo recordings. Each chapter introduces a melody during exploration and brings it back in a new arrangement when the hardware rival appears. To render the scores from their notation, use Python with NumPy and SciPy, and put FFmpeg on your path. Run these commands from the repository root.
 
 ```sh
 python3 scripts/fetch-score-samples.py /tmp/lost-byte-instruments
 python3 scripts/compose-chapters.py dist/assets --samples /tmp/lost-byte-instruments
+node scripts/check-score.cjs --stamp
 ```
 
 ## Credits
