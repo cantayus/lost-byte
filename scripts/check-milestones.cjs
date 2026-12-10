@@ -31,9 +31,9 @@ function place(player,area,x,y,era='later') {
   Object.assign(player,{area,era,x,y,checkpoint:{x,y},clue:area==='race'?'TIDE':'',
     clues:area==='race'?['TIDE']:[],stampedEra:'later',gate:area==='race'?'SHIP':''});
 }
-function pass(id,dir,player=0) {
+function pass(id,player=0) {
   const count=events.length;
-  game.action(player,dir,true);
+  game.action(player,'right',true);
   for(let f=0;f<160&&events.length===count;f++) {
     const before=state();
     tick();
@@ -43,7 +43,7 @@ function pass(id,dir,player=0) {
       assert.deepEqual(state().campaign,before.campaign);
     }
   }
-  game.action(player,dir,false);
+  game.action(player,'right',false);
   assert.equal(events.length,count+1,'expected arrival at '+id);
   assert.equal(events.at(-1).id,id);
   assert.equal(audio.at(-1).id,id);
@@ -75,27 +75,35 @@ game.start({save:old});tick(25);
 assert.equal(Object.keys(state().milestones).length,0,'old saves and loading at a post are silent');
 assert(game.rejoin(1));tick(25);
 assert.equal(events.length,1,'teleporting onto a post is silent');
-// Exit the receiver radius and jump across it in the opposite direction.
-game.action(1,'left',true);tick(38);game.action(1,'left',false);tick(20);
+// Start Finn on the deck before the unlit receiver, then jump through its face.
+const approachSave=game.snapshot();
+place(approachSave.players[1],'harbor',events[0].x-74,322);
+game.start({save:approachSave});tick(20);
 game.action(1,'jump',true);
-const jump=pass('harbor:first-dock','right',1);
+const jump=pass('harbor:first-dock',1);
 assert(jump.airborne);
 assert.equal(jump.hero,'finn');
 assert.equal(jump.step,0);
 game.action(1,'jump',false);
 console.log('PASS early Harbor cue, true midair arrival, co-op deduplication, historical save, silent restore/rejoin and shared eras');
 
-function approach(area,id,step,x,y,right=false,era='later'){
+function approach(area,id,step,x,y,era='later',runUp=62,jumpFrom=null){
   const s=structuredClone(clean);
   s.chapter=bus.ByteCourses.ids.includes(area)?area:'harbor';
   s.coop=false;s.players.length=1;
   if(s.chapter!=='harbor')s.chapterStep=Math.max(0,step-1);
   if(area==='race')Object.assign(s.boss,{active:true,round:2,arrivals:2,legStart:0,started:0});
-  place(s.players[0],area,x+(right?62:-62),y-1,era);
+  place(s.players[0],area,jumpFrom?.x ?? x-runUp,jumpFrom?.y ?? y-1,era);
   const count=events.length;
   game.start({save:s});tick(8);
   assert.equal(events.length,count,'starting at service stop is not an arrival');
-  const e=pass(id,right?'left':'right');
+  if(jumpFrom){
+    game.action(0,'right',true);tick(14);
+    assert(state().players[0].grounded,'start the gap crossing from the preceding deck');
+    game.action(0,'jump',true);
+  }
+  const e=pass(id);
+  if(jumpFrom)game.action(0,'jump',false);
   assert.equal(e.step,step);
   assert.equal(e.variant,step===4?'rival':'station');
   assert.equal(e.chapter,s.chapter);
@@ -109,14 +117,14 @@ approach('ship','ship:delivery',2,2435-60,322);
 for(const area of ['packet','signal','induction']){
   const level=bus.HarborDistricts.course(area,'later','explorer',2);
   const station=level.objs.find(o=>o.kind==='console'&&o.index===2);
-  approach(area,area+':service',3,station.x-276,station.y,true);
+  approach(area,area+':service',3,station.x-276,station.y,'later',43);
 }
-approach('race','race:zip',4,1830-94,318,true,'early');
+approach('race','race:zip',4,1830-94,318,'early',0,{x:1595,y:302});
 for(const area of bus.ByteCourses.ids) {
   for(let i=0;i<4;i++){
     const era=i===1?'early':'later';
     const station=bus.ByteCourses.course(area,era,'explorer').objs.find(o=>o.kind==='partStation'&&o.index===i);
-    approach(area,area+':bay-'+i,i+1,station.x-(i%2?116:68),station.y,false,era);
+    approach(area,area+':bay-'+i,i+1,station.x-(i%2?116:68),station.y,era);
   }
 }
 assert.equal(new Set(events.map(e=>e.id)).size,44);

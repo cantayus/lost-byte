@@ -26,8 +26,14 @@ Object.assign(global, {
   },
   cancelAnimationFrame: nop,
 });
-for (const f of ['model.js', 'districts.js', 'hardware-campaign.js', 'campaign-art.js', 'logic-traversal.js', 'device-traversal.js', 'game.js'])
-  vm.runInThisContext(fs.readFileSync(base + '/' + f, 'utf8'), { filename: f });
+for (const f of ['model.js', 'districts.js', 'hardware-campaign.js', 'campaign-art.js', 'logic-traversal.js', 'device-traversal.js', 'game.js']) {
+  let source = fs.readFileSync(base + '/' + f, 'utf8');
+  // A sighted pilot can see the next landing. Give this headless pilot a read-only
+  // view of that same deck geometry, including Harbor's internally authored piers.
+  if(f==='game.js') source=source.replace('  window.Harbor = {',
+    '  window.readPilotCourse = i => { const {ps,traps} = getWorld(state.players[i]); return {ps,traps}; };\n  window.Harbor = {');
+  vm.runInThisContext(source, { filename: f });
+}
 const G = window.Harbor,
   machines = window.ByteCourses,
   events = [],
@@ -92,23 +98,27 @@ async function settlePanel() {
   for (let i = 0; i < 8; i++) await Promise.resolve();
   step(4);
 }
-function walkCourse(dest, i, area, preset) {
-  const dir = p(i).x <= dest ? 1 : -1,
-    n = dir > 0 ? 'right' : 'left';
+function walkCourse(dest, i, area, stopOnGuideChange=false) {
+  const initial=p(i).guide;
+  assert(dest>=p(i).x-9,'required destination is behind player in '+area+' at '+p(i).x+', target '+dest);
   let landing = null,
     corrected = false,
     priorY = p(i).y;
-  G.action(i, n, true);
+  G.action(i, 'right', true);
   for (let j = 0; j < 18000; j++) {
     const a = p(i);
     assert.equal(a.area, area);
-    if (dir * (dest - a.x) <= 2) {
-      G.action(i, n, false);
+    if(stopOnGuideChange && (a.guide?.kind!==initial.kind || a.guide?.x!==initial.x)){
+      G.action(i,'right',false);G.action(i,'jump',false);
+      return;
+    }
+    if (dest - a.x <= 2) {
+      G.action(i, 'right', false);
       G.action(i, 'jump', false);
       step(45);
       return;
     }
-    const course = machines.course(area, a.era, preset.toLowerCase());
+    const course = window.readPilotCourse(i);
     const decks = course.ps;
     const own = decks
       .filter(
@@ -120,28 +130,28 @@ function walkCourse(dest, i, area, preset) {
       .sort((q1, q2) => Math.abs(q1.y - a.y) - Math.abs(q2.y - a.y))[0];
     if (a.grounded && own) {
       G.action(i, 'jump', false);
-      G.action(i, n, true);
+      G.action(i, 'right', true);
       landing = null;
       corrected = false;
-      const edge = dir > 0 ? own.x + own.w : own.x,
-        remaining = dir * (edge - a.x);
+      const edge = own.x + own.w,
+        remaining = edge - a.x;
       const next = decks
-        .filter((q) => (dir > 0 ? q.x > edge - 10 : q.x + q.w < edge + 10))
-        .sort((a, b) => (dir > 0 ? a.x - b.x : b.x + b.w - a.x - a.w))[0];
+        .filter((q) => q.x > edge - 10)
+        .sort((a, b) => a.x - b.x)[0];
       const trap = (course.traps || []).some(
-        (q) => dir * (q.x - a.x) > 0 && dir * (q.x - a.x) < 72 && Math.abs(q.y - a.y) < 14,
+        (q) => q.x > a.x && q.x - a.x < 72 && Math.abs(q.y - a.y) < 14,
       );
       if ((next && remaining < 46 + (own.slide || 0) && remaining >= -12) || trap) {
-        landing = trap && remaining > 165 ? { x: a.x + dir * 132 - 43, w: 86, y: own.y } : next;
+        landing = trap && remaining > 165 ? { x: a.x + 132 - 43, w: 86, y: own.y } : next;
         if (landing) G.action(i, 'jump', true);
       }
     } else if (landing) {
       const middle = landing.x + landing.w * 0.5,
-        delta = dir * (middle - a.x);
-      G.action(i, n, delta > 49);
+        delta = middle - a.x;
+      G.action(i, 'right', delta > 49);
       // The turbine carries a held jump. Release it over the chosen deck to leave the air column.
       if (area === 'thermal' && delta <= 49 && a.y < landing.y - 18) G.action(i, 'jump', false);
-      const short = dir > 0 ? a.x < landing.x + 5 : a.x > landing.x + landing.w - 5;
+      const short = a.x < landing.x + 5;
       if (!corrected && short && a.y > landing.y - 29 && a.y > priorY) {
         G.action(i, 'jump', false);
         G.action(i, 'jump', true);
@@ -209,13 +219,13 @@ async function complete(area, i = 0, preset = 'Explorer') {
       const anchor = q.objs
         .filter((a) => a.kind === 'anchor')
         .sort((a, b) => Math.abs(a.x - o.x) - Math.abs(b.x - o.x))[0];
-      walkCourse(anchor.x, i, area, preset);
+      walkCourse(anchor.x, i, area);
       brakeAt(anchor.x, i);
       press('interact', i);
       step(12);
       assert.equal(p(i).era, o.requiredEra, 'switch ' + area + ' ' + JSON.stringify(p(i)));
     }
-    walkCourse(o.x, i, area, preset);
+    walkCourse(o.x, i, area);
     brakeAt(o.x, i);
     assert(o.componentName, area + ' station must name its actual hardware');
     assert.equal(p(i).componentName, o.componentName);
@@ -261,6 +271,49 @@ async function complete(area, i = 0, preset = 'Explorer') {
     'stations, both revisions and rival.',
     p(i).deaths - startDeaths + ' falls; end x=' + p(i).x,
   );
+}
+async function freshHarbor(){
+  G.start({chapter:'harbor',hero:'nova',settings:{preset:'Explorer',stationMode:'quick'}});
+  step(12);
+  const stations=[], published=[], stamps=[];
+  const observe=({detail})=>published.push({...detail,x:p().x,round:st().boss.round});
+  window.addEventListener('harbor:correct',observe);
+  for(let visits=0;visits<65 && !st().pendingChallenge;visits++){
+    const runner=p(), goal=runner.guide;
+    assert(goal,'live objective in '+runner.area);
+    const context=runner.area+' '+runner.era+' '+goal.kind+' '+goal.label;
+    assert(goal.x>=runner.x-9,'unreachable objective behind runner: '+context);
+    walkCourse(goal.x,0,runner.area,true);
+    const current=p();
+    if(!current.guide && current.deaths>runner.deaths){
+      step(100);
+      assert(p().guide,'runner recovers on a usable approach to '+context);
+      continue;
+    }
+    assert(current.guide,'no guide after '+context+' '+JSON.stringify(current));
+    if(current.guide.kind!==goal.kind || current.guide.x!==goal.x)continue;
+    assert(current.guide.ready,'ready after physical approach to '+context+' '+JSON.stringify(current));
+    if(goal.kind==='console')stations.push([runner.area,runner.era,st().districts[runner.area]]);
+    if(goal.kind==='arrival'){
+      const courier=G.snapshot().players[0];
+      stamps.push([st().boss.round,current.era,courier.gate,courier.stampedEra]);
+    }
+    press('interact');
+    if(goal.kind==='boss')assert(G.resolve('race'),'confirm race start');
+    await settlePanel();
+  }
+  window.removeEventListener('harbor:correct',observe);
+  assert.deepEqual(st().routes,['train','ship']);
+  assert.deepEqual(st().completedDistricts,['packet']);
+  assert.deepEqual(stations,[['packet','later',0],['packet','early',1],['packet','later',2]]);
+  assert.equal(st().pendingChallenge?.id,'harbor');
+  assert.deepEqual(stamps,[[0,'later','TRAIN','later'],[1,'later','SHIP','later'],[2,'early','SHIP','later']]);
+  assert(published.some(c=>c.kind==='ticket' && c.area==='race' && c.round===1 && c.x>950 && c.label==='TIDE ticket'),
+    'a real later TIDE stamp repairs the four BELLs in the second race');
+  assert.deepEqual(published.filter(c=>c.kind==='dispatch').map(c=>c.label),['TRAIN dispatched','SHIP dispatched','SHIP dispatched']);
+  acceptLearning('harbor',0);
+  assert(st().boss.cleared && st().clearedChapters.includes('harbor'));
+  console.log('PASS fresh Harbor on foot through both mail routes, all three Packet Yard repairs, both time anchors and all three Zip manifests.');
 }
 (async () => {
   G.start({ chapter: names[0], coop: true, settings: { preset: 'Explorer' } });
@@ -398,6 +451,7 @@ async function complete(area, i = 0, preset = 'Explorer') {
       total +
       ' physical station/rival visits, campaign snapshot, group replay, historical-save migration & direct chapter start.',
   );
+  await freshHarbor();
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

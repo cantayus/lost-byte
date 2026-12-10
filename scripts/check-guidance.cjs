@@ -47,6 +47,7 @@ expect('gate','the train',true);use();expect('finish','the clock tower');
 assert.equal(good.at(-1).kind,'gate');assert.equal(good.at(-1).credits,6);
 start('train',2390,314);expect('finish','the clock tower',true);use();
 expect('ticket','TIDE ticket');assert.equal(good.at(-1).kind,'delivery');assert.equal(good.at(-1).credits,13);
+assert(guide().x>player().x,'arrival leaves the next ticket ahead');
 start('harbor',964,309,{routes:['train']},{clue:'RAILS',clues:['RAILS']});
 expect('anchor','Early',true);use();expect('ticket','TIDE ticket');assert.equal(good.at(-1).kind,'anchor');
 start('harbor',782,309,{routes:['train']},{clue:'RAILS',clues:['RAILS']});
@@ -83,6 +84,53 @@ const read=memory.ps.find(q=>q.logic?.type==='read');
 start('memory',read.x+15,read.y-1);assert.equal(good.length,cancelled,'unwritten READ gives instructions only');
 start('memory',read.x+15,read.y-1,{switches:{[read.logic.key]:1}});assert.equal(good.at(-1).label,'Bridge recalled');
 console.log('PASS all hardware stations/rivals and actual era anchors, accepted repairs, canceled console and true READ after WRITE');
+for(const era of ['early','later']){
+  const net=bus.ByteCourses.course('network',era,'explorer'), transmitters=net.objs.filter(o=>o.kind==='etherJack');
+  assert.equal(transmitters.length,4);
+  for(const tx of transmitters){
+    assert.equal(tx.label,'TX');assert(tx.target.x>tx.x,'packet links carry data forward');
+    assert(net.objs.some(o=>o.kind==='etherReceiver' && o.label==='RX' && o.x===tx.target.x && o.y===tx.target.y));
+  }
+  const tx=transmitters[0];start('network',tx.x,tx.y-1,{}, {era});
+  let transfers=0;
+  const count=e=>{if(e.detail.type==='portal')transfers++;};
+  bus.addEventListener('harbor:sfx',count);
+  assert.equal(player().hint,'Ride the packet link');use();
+  let previous=player().x;
+  for(let i=0;i<130;i++){
+    step(1);
+    assert(player().x>=previous,'no reverse travel during packet flight');
+    previous=player().x;
+  }
+  assert.equal(player().x,Math.round(tx.target.x));
+  assert.notEqual(player().hint,'Ride the packet link');
+  use();step(48);
+  assert.equal(player().x,Math.round(tx.target.x),'the receiver cannot send the runner back');
+  assert.equal(transfers,1);bus.removeEventListener('harbor:sfx',count);
+}
+const legacy=structuredClone(fresh), service=memory.objs.find(o=>o.kind==='partStation');
+delete legacy.forwardCourse;
+Object.assign(legacy,{chapter:'memory',wallet:71});
+for(const [i,pl] of legacy.players.entries()){
+  const x=service.x+200+i*75;
+  Object.assign(pl,{area:'memory',era:'later',x,y:service.y,checkpoint:{x,y:service.y},turbo:100});
+}
+g.start({save:legacy,settings:{stationMode:'quick',preset:'Explorer'}});step(12);
+for(let i=0;i<2;i++){
+  assert(player(i).x<service.x,'old checkpoint restored on the approach');
+  assert.equal(player(i).deaths,legacy.players[i].deaths);
+  g.action(i,'right',true);g.action(i,'turbo',true);g.action(i,'turbo',false);
+}
+assert.equal(g.getState().wallet,71);
+step(140);
+for(let i=0;i<2;i++){
+  assert(player(i).guide.ready,'Run and a full boost cannot overrun this contact');
+  assert(Math.abs(player(i).x-service.x)<=20);
+  g.action(i,'right',false);
+}
+use();await settle();assert.equal(g.getState().chapterStep,1);
+assert(player(1).guide.x>player(1).x,'shared repair leaves the other courier with a forward objective');
+console.log('PASS directional TX/RX in both revisions and safe co-op migration to a boost-proof service contact');
 const leg=(r)=>({boss:{...fresh.boss,active:true,round:r,legStart:0,started:0}});
 start('race',980,303,leg(1),{clue:'TIDE',clues:['TIDE','BELL','BELL','BELL','BELL']});
 expect('raceTicket','TIDE ticket',true);assert.equal(guide().x,1000);use();expect('dispatch','SHIP');
@@ -99,7 +147,11 @@ expect('arrival','the manifest',true);use();assert.equal(good.at(-1).kind,'manif
 g.pause();assert.equal(guide(),null);
 start('reflection',100,303);expect('return','Harbor');assert(guide().x>1300);
 start('signal',120,320,{districts:{...fresh.districts,signal:3}});expect('districtExit','the manifest');
-start('signal',44,322,{districts:{...fresh.districts,signal:3},completedDistricts:['signal']});expect('return','Harbor',true);
+const filed={districts:{...fresh.districts,signal:3},completedDistricts:['signal']};
+start('signal',44,322,filed);expect('districtExit','Harbor',false);
+assert.equal(guide().direction,'right');
+const berth=guide();start('signal',berth.x-20,berth.y-1,filed);
+expect('districtExit','Harbor',true);use();assert.equal(player().area,'harbor');
 const s=structuredClone(fresh);
 Object.assign(s.players[1],{area:'ship',x:130,y:325,checkpoint:{x:130,y:325}});
 g.start({save:s});step();assert.equal(player(0).guide.kind,'ticket');assert.equal(player(1).guide.kind,'finish');
