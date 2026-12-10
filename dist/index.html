@@ -64,7 +64,7 @@
     <script defer src="app.js"></script>
   </head>
   <body>
-    <audio id="courierScore" src="assets/spectacle-carousel.m4a" data-cadence="assets/spectacle-carousel-coda.m4a" preload="none" playsinline loop></audio>
+    <audio id="courierScore" src="assets/spectacle-carousel.m4a" data-menu="assets/campus-theme.m4a" data-recovery="assets/recovery-theme.m4a" data-cadence="assets/spectacle-carousel-coda.m4a" preload="none" playsinline loop></audio>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs>
         <symbol id="i-route-turn" viewBox="0 0 24 24"><path d="M3 12h15m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -191,8 +191,8 @@
         </nav>
         <div class="campus-tools">
           <div class="utilities">
-            <button id="soundToggle" class="top-button" aria-label="Turn sound on">
-              <svg class="icon"><use href="#i-wave" /></svg><span>Enable sound</span>
+            <button id="soundToggle" class="top-button" aria-label="Turn sound off" aria-pressed="true">
+              <svg class="icon"><use href="#i-wave" /></svg><span>Sound on</span>
             </button>
             <i class="top-divider" aria-hidden="true"></i>
             <button id="fullToggle" class="top-button square" aria-label="Enter full screen" title="Full screen">
@@ -933,7 +933,7 @@
           data-backplane-early="assets/backplane-early.svg"
           data-backplane-later="assets/backplane-later.svg"
           tabindex="0"
-          aria-label="Lost Byte hardware platformer. Move, jump and operate components."
+          aria-label="Lost Byte. Run right, jump and repair hardware."
         ></canvas>
         <div class="game-toast" id="notice" role="status" hidden></div>
         <span id="postAnnouncement" role="status" aria-atomic="true"></span>
@@ -958,8 +958,8 @@
       </div>
       <div id="partnerHud" hidden></div>
       <div id="touchDeck" class="touch-deck" hidden aria-label="Touch controls">
-        <button data-act="left" aria-label="Move left">◀</button
-        ><button data-act="right" aria-label="Move right">▶</button><span></span
+        <button data-act="left" aria-label="Brake" title="Brake">Ⅱ</button
+        ><button data-act="right" aria-label="Run right" title="Run right">▶</button><span></span
         ><button data-act="interact">Use</button><button data-act="turbo">Turbo</button
         ><button data-act="jump">Jump</button>
       </div>

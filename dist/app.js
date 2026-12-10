@@ -135,11 +135,8 @@
   selectLead(hero);
   const chapterDialogOpen = () => ['chapterPanel','districtPanel','hardwarePanel','archiveDialog','peripheralPanel'].some(id=>$(id)?.open);
   const isCoarse = () => matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
-  let audioEngaged = false;
   function audioLabel() {
-    const muted = soundMuted();
-    const on = audioEngaged && !muted,
-      label = on ? 'Sound on' : muted ? 'Sound off' : 'Enable sound';
+    const on = !soundMuted(), label = on ? 'Sound on' : 'Sound off';
     $('soundToggle').innerHTML = icon(on ? 'wave' : 'muted') + '<span>' + label + '</span>';
     $('soundToggle').setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
     $('soundToggle').setAttribute('aria-pressed', String(on));
@@ -147,15 +144,13 @@
   function engageAudio() {
     if (soundMuted()) return;
     audio('unlock');
-    audioEngaged = true;
-    audioLabel();
   }
   function applySettings() {
     document.documentElement.dataset.motion = settings.reducedMotion ? 'reduced' : 'full';
     audio('configure', { ...settings, muted: soundMuted() });
     window.Harbor?.settings?.(settings);
     audioLabel();
-    if (!settings.readAloud || previewMuted) window.speechSynthesis?.cancel();
+    if (!settings.readAloud || soundMuted()) window.speechSynthesis?.cancel();
     write('settings', settings);
   }
   const slot = (c) => (c ? 'duo' : 'solo');
@@ -203,7 +198,7 @@
     }
   }
   function speak(line) {
-    if (!line || previewMuted || !settings.readAloud || !window.speechSynthesis || document.hidden) return;
+    if (!line || soundMuted() || !settings.readAloud || !window.speechSynthesis || document.hidden) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(line);
     utterance.rate = 0.96;
@@ -260,7 +255,7 @@
     }
     const key=coop?'P1 E':isCoarse()?'Use':'E';
     const success=player.correct;
-    const prompt=ready?(isCoarse()&&!coop?'Tap Use':coop?'P1 · Press E':'Press E'):
+    const prompt=ready?(isCoarse()&&!coop?'Use':coop?'P1 · E':'E'):
       success?('✓ '+success.label+(success.credits?'  +'+success.credits:' ')).trim():
       hint?(key+' · '+hint):player.traversalHint||'';
     const nearby=$('nearby');
@@ -331,8 +326,7 @@
     Master:'2 charges, narrow landings.'
   };
   function difficultyNote(preset) {
-    const quick = settings.stationMode==='quick' || (settings.stationMode==='auto' && preset==='Explorer');
-    return difficultyNotes[preset]+(quick?' Tap Use to repair.':'');
+    return difficultyNotes[preset];
   }
   function difficultyPicker(id) {
     return '<div class="difficulty-picker"><div class="setting-row"><label for="'+id+'">Difficulty</label>'+
@@ -428,7 +422,8 @@
       head('Controls') +
       '<table class="key-table"><thead><tr><th>Action</th><th>Solo</th><th>Co-op P1 / P2</th></tr></thead><tbody>' +
       [
-        ['Move', 'A/D or ←/→', 'A/D · ←/→'],
+        ['Run right', 'D or →', 'D · →'],
+        ['Brake', 'A or ←', 'A · ←'],
         ['Jump', 'Space, W or ↑', 'W · ↑'],
         ['Use / enter', 'E or ↓', 'E · Enter'],
         ['Turbo', 'Shift', 'F · Right Shift'],
@@ -438,8 +433,8 @@
       ]
         .map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>')
         .join('') +
-      '</tbody></table><details class="controls-more"><summary>Movement and recovery</summary><p>Hold Jump to go higher. Outside the harbor, jump again for a boot boost.</p><p><b>Spring step.</b> Run, then press Jump as your boots land.</p><p>Stand still and press Signal to wave.</p><p>Falls and live signal arms cost one charge. Repairs refill it. At zero, retry from the checkpoint.</p></details>'+
-      '<details class="controls-more"><summary>Gamepads and touch</summary><p>Move with the stick or D-pad. A jumps, X uses, B boosts. Co-op supports keyboard and controllers. Solo also supports touch.</p></details><div class="action-row">' +
+      '</tbody></table><details class="controls-more"><summary>Movement and recovery</summary><p>Hold Jump to go higher. Outside the harbor, jump again for a boot boost.</p><p><b>Spring step.</b> Run, then press Jump as your boots land.</p><p>Stand still to wave with Signal.</p><p>Falls cost a charge. Clear a chapter to recharge.</p></details>'+
+      '<details class="controls-more"><summary>Gamepads and touch</summary><p>Stick or D-pad right to run, left to brake. A jumps, X uses, B boosts. Touch supports solo play.</p></details><div class="action-row">' +
       btn('Done', 'back', true) +
       btn('Hardware manual', 'guide') + btn('Peripheral bench','peripherals') +
       '</div>'
@@ -452,7 +447,6 @@
       const prior = saved(coop);
       html =
         head(coop ? 'Pick the lead courier' : 'Pick a courier') +
-        '<p class="home-address">Home address <b>0x48</b></p>'+
         (coop && isCoarse()?'<p class="tiny-note">Co-op needs a keyboard or controllers. Solo supports touch.</p>':'')+
         '<div class="hero-grid">' +
         ['nova', 'finn']
@@ -502,9 +496,7 @@
     else if (page === 'pause')
       html =
         head('Paused') +
-        '<p>' +
-        esc(latest?.objective || 'Your checkpoint is saved.') +
-        '</p>'+difficultyPicker('pausePreset')+'<div class="dialog-list">' +
+        difficultyPicker('pausePreset')+'<div class="dialog-list">' +
         btn('Resume', 'resume', true) +
         btn('Wardrobe', 'wardrobe') +
         btn('Settings', 'settings') +
@@ -518,7 +510,7 @@
       const cause=who+(fault.reason==='signal'?' hit a live signal arm.':' fell into a gap.');
       html=head('Signal lost')+
         '<div class="lost-readout" aria-hidden="true"><svg viewBox="0 0 240 42"><path d="M4 22h15l4-12 5 24 6-24 5 12h24l4-9 5 19 5-19 5 9h29l4-6 5 12 5-12 5 6h23l3-3 3 6 4-6 3 3h57"/><circle cx="223" cy="22" r="4"/></svg><b>0 / '+state.integrityMax+'</b></div>'+
-        '<p>'+cause+' Your repairs and gear are saved.</p>'+
+        '<p>'+cause+' Checkpoint saved.</p>'+
         difficultyPicker('retryPreset')+
         '<div class="action-row">'+btn('Retry checkpoint','retry-signal',true)+btn('Quit to title','home')+'</div>';
     } else if (page === 'win') {
@@ -527,7 +519,6 @@
       const next=nextUnrepaired(id,cleared);
       html=head(chapterById(id).name+' repaired')+
         (lastTestResult?'<p class="checkout-passed">'+esc(lastTestResult)+'</p>':'')+
-        '<p>'+esc(id==='harbor'?'Zip stamps your ticket. Both routes are open.':worldLog[id])+'</p>'+
         '<div class="result-stats"><div><b>'+cleared.length+' / 10</b><small>Repaired</small></div><div><b>'+state.wallet+'</b><small>Credits</small></div><div><b>'+time(all?(firstCircuitSeconds??chapterSeconds()):chapterSeconds())+'</b><small>Play time</small></div></div>'+
         '<div class="action-row">'+(all?btn('Transmit return byte','ending',true):btn('Enter '+next.name,'advance',true))+
         btn('Recall cards','practice')+btn('Hardware map','atlas')+btn('Stay here','resume')+'</div>';
@@ -659,17 +650,6 @@
     for(let step=1;step<=map.chapters.length;step++){const c=map.chapters[(start+step)%map.chapters.length];if(!cleared.includes(c.id))return c;}
     return map.chapters[0];
   }
-  const worldLog={
-    memory:'Your address is safe in memory.',
-    tensor:'The first picture comes through. That’s your toolbox on the workbench.',
-    orchard:'The cursor on your wrist blinks in time with the CPU.',
-    board:'The board has found your return port.',
-    storage:'The disk spins down. A copy of your return byte is safe in flash.',
-    power:'A lamp outside the chassis comes on.',
-    thermal:'Cool air reaches the exhaust. The processor holds its speed.',
-    network:'Someone outside answers your signal.',
-    prism:'A picture appears. Two clear notes follow.',
-  };
   function goToChapter(id) {
     if(id!==latest?.chapter) window.Harbor.replay(id);
     resume();
@@ -677,10 +657,10 @@
   function updateControls() {
     $('touchDeck').hidden = !inGame || coop || !isCoarse();
     $('keyGuide').textContent = coop
-      ? 'P1: A/D, W, E　 P2: arrows, Enter'
+      ? 'P1: D run, A brake, W jump, E use　 P2: →, ←, ↑, Enter'
       : isCoarse()
         ? ''
-        : '← → Move　 Space Jump　 E Use';
+        : '→ Run　 ← Brake　 Space Jump　 E Use';
   }
   function startGame(saveData = null) {
     if (!window.Harbor) return;
@@ -823,7 +803,7 @@
   $('continue').onclick = () => startGame(lastSave());
   $('soundToggle').onclick = () => {
     if (quietPreview) previewMuted = !previewMuted;
-    else settings.muted = audioEngaged ? !settings.muted : false;
+    else settings.muted = !settings.muted;
     applySettings();
     if (!soundMuted()) {
       engageAudio();
@@ -967,6 +947,8 @@
     $('eraStatus').title=p.era==='early'?'Earlier hardware':'Later hardware';
     $('wallet').textContent = d.wallet;
     $('wallet').parentElement.title=d.wallet+' circuit credits';
+    // Keep the control legend on the starting dock; the Controls button stays available everywhere.
+    $('keyGuide').hidden = p.area !== 'harbor' || p.x > 325 || d.routes.length > 0;
     const objective=routeObjective(p,d.objective);
     if($('objective').textContent!==objective) $('objective').textContent=objective;
     updateRoutePrompt(p, d.hint);
@@ -1010,7 +992,7 @@
     window.HarborDistricts.cancel();
     window.HardwareCampaign.cancel();
     page='loss';parentPage='';
-    audio('scene','pause');
+    audio('scene','recovery');
     show();
     speak('Signal lost. Reconnect at the service stop to try again.');
   });
@@ -1124,7 +1106,7 @@
     window.addEventListener(
       ev,
       (e) => {
-        if (!audioEngaged && !e.target.closest?.('#soundToggle')) engageAudio();
+        if (audio('needsGesture') && !e.target.closest?.('#soundToggle')) engageAudio();
       },
       { capture: true },
     );

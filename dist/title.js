@@ -194,6 +194,8 @@
     rearShin: document.getElementById('byte-rear-shin'),
     shadow: document.getElementById('byte-shadow'),
     brows: document.getElementById('byte-brows'),
+    smile: document.getElementById('byte-smile'),
+    lowerLip: document.querySelector('#byte-smile + path'),
     eyes: document.getElementById('byte-eyes'),
     gaze: document.getElementById('byte-gaze'),
     scarf: document.getElementById('byte-scarf-tail'),
@@ -203,6 +205,16 @@
     lamps: [...document.querySelectorAll('.byte-lamp')],
   };
   const pose = (part, transform) => part.setAttribute('transform', transform);
+  const smiles = {
+    nova: [
+      ['M-13 25Q-1 31 14 22Q11 35 1 36Q-8 37-13 25Z', 'M-5 33Q0 29 8 28Q4 35-3 35Z'],
+      ['M-16 23Q-1 31 17 20Q13 38 1 39Q-10 38-16 23Z', 'M-7 35Q-1 29 10 29Q6 37-3 37Z']
+    ],
+    finn: [
+      ['M-12 26Q2 32 13 22Q10 33 2 35Q-6 36-12 26Z', 'M-3 33Q2 30 7 29Q4 34-1 34Z'],
+      ['M-14 25Q-1 33 16 21Q13 35 3 37Q-7 38-14 25Z', 'M-5 34Q2 30 9 29Q6 36-1 36Z']
+    ]
+  };
   const opacity = (part, amount) => part.setAttribute('opacity', amount.toFixed(3));
   const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
   const bump = (time, peak, duration) => Math.exp(-Math.pow((time-peak)/duration, 2));
@@ -299,6 +311,11 @@
     pose(courier.brows, `translate(0 ${(-hop*.18-greet*.6).toFixed(2)})`);
     pose(courier.body, `translate(0 ${(-settle*1.12-greet*2.5-rise).toFixed(2)}) rotate(${(-settle*.43-greet*.8).toFixed(2)} 331 275)`);
     const finn = title.dataset.hero==='finn';
+    const expression = smiles[finn?'finn':'nova'][greet>.28?1:0];
+    if (courier.smile.getAttribute('d') !== expression[0]) {
+      courier.smile.setAttribute('d', expression[0]);
+      courier.lowerLip.setAttribute('d', expression[1]);
+    }
     const beat = Math.sin((cycle-2.1)*10);
     const wave = still ? -6 : -3 + greet*(finn ? 23 : -6-5*beat);
     pose(courier.wave, `rotate(${wave.toFixed(2)} 270 232)`);

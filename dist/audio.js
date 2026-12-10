@@ -4,18 +4,26 @@
   const levels = { music: 0.65, effects: 0.8, lowMix: false, muted: true, characterSounds:true };
   // The 156-bar game edit runs at 154 BPM. Scene entries land on a downbeat.
   const bar = 4 * 60 / 154;
-  const passages = { title: 0, play: 12 * bar, boss: 84 * bar, win: 0 };
+  const passages = { title: 0, play: 12 * bar, boss: 84 * bar, recovery: 0, win: 0 };
   const recording = document.getElementById('courierScore');
-  const loopSource = recording.getAttribute('src');
-  const validScenes = new Set(['title', 'play', 'boss', 'pause', 'win']);
+  const course = recording.getAttribute('src');
+  const sources = {title:recording.dataset.menu, play:course, boss:course,
+    recovery:recording.dataset.recovery, win:recording.dataset.cadence};
+  const decks = [recording, document.createElement('audio')].map(media => {
+    media.preload = 'none';
+    media.setAttribute('playsinline','');
+    return {media, gain:null, scene:null, offset:null, blocked:false};
+  });
+  let target = decks[1], live = null, primed = false;
+  let exploreTime = passages.play, bossTime = passages.boss;
+  const validScenes = new Set([...Object.keys(passages), 'pause']);
   const cues = new Map();
   const turboPlayers = new Set();
   const voices = new Map();
   let current = 'title';
   let lastScene = 'title';
   let era = 'later';
-  let samples, ctx, master, music, effects, noise, phraseGain;
-  let seekTimer, pendingPassage = null, exploreTime = passages.play;
+  let samples, ctx, master, music, effects, noise;
   let fxWindow = 0, fxCount = 0;
   let windVoice;
 
@@ -57,8 +65,11 @@
     limiter.attack.value = 0.004;
     limiter.release.value = 0.12;
     master.gain.value = music.gain.value = effects.gain.value = 0;
-    phraseGain = ctx.createGain();
-    ctx.createMediaElementSource(recording).connect(phraseGain).connect(music);
+    for (const deck of decks) {
+      deck.gain = ctx.createGain();
+      deck.gain.gain.value = 0;
+      ctx.createMediaElementSource(deck.media).connect(deck.gain).connect(music);
+    }
     music.connect(master);
     effects.connect(master);
     master.connect(limiter);
@@ -76,44 +87,82 @@
     return true;
   }
 
-  async function unlock() {
-    if (levels.muted) return;
-    try {
-      if (!ctx && !setup()) return;
-      const ready = ctx.state === 'running' ? null : ctx.resume();
-      // On iOS the element must also receive play() inside the input gesture.
-      syncPlayback(true);
-      if (ready) await ready;
-      syncPlayback();
-    } catch {
-      // A later tap can resume audio after a system interruption.
+  function audible() {
+    return !hidden() && !levels.muted && levels.music > 0 && current !== 'pause';
+  }
+
+  function seek(deck) {
+    if (deck.offset === null || !deck.media.readyState) return;
+    if (Math.abs(deck.media.currentTime - deck.offset) > .005) deck.media.currentTime = deck.offset;
+    deck.offset = null;
+  }
+
+  function prepare(deck, name, offset) {
+    const media = deck.media;
+    deck.scene = name;
+    deck.offset = offset;
+    deck.blocked = false;
+    media.loop = name !== 'win';
+    media.playbackRate = 1;
+    if (media.getAttribute('src') !== sources[name]) {
+      media.pause();
+      media.src = sources[name];
+    } else seek(deck);
+  }
+
+  // Keep the outgoing music audible until the next track has decoded and sought.
+  // Both players stay connected and retain their mobile gesture permission.
+  function blend(deck) {
+    if (deck !== target || !ctx || ctx.state !== 'running' || !audible() ||
+        deck.offset !== null || deck.media.paused || deck.media.seeking || deck.media.readyState < 2 || deck === live) return;
+    const previous = live;
+    live = deck;
+    ramp(deck.gain.gain, 1, ctx.currentTime, previous ? .28 : .06);
+    if (previous) {
+      ramp(previous.gain.gain, 0, ctx.currentTime, .28);
+      setTimeout(() => {
+        if (previous !== live && previous !== target) previous.media.pause();
+      }, 300);
     }
   }
 
   function syncPlayback(fromGesture = false) {
     if (!ctx) return;
-    const audible = !hidden() && !levels.muted && levels.music > 0 && current !== 'pause' && !(current === 'win' && recording.ended);
-    if (!audible || (!fromGesture && ctx.state !== 'running')) {
-      recording.pause();
-    } else if (recording.paused) {
-      recording.play().catch(() => {}); // Recover on the next input if autoplay is locked.
+    if (!audible() || (!fromGesture && ctx.state !== 'running')) {
+      for (const deck of decks) deck.media.pause();
+      return;
     }
+    const deck = target;
+    if (current === 'win' && deck.media.ended) return;
+    if (deck.media.paused) {
+      deck.media.play().then(() => {
+        deck.blocked = false;
+        blend(deck);
+      }).catch(error => {
+        if (error.name === 'NotAllowedError' && deck === target) deck.blocked = true;
+      });
+    } else blend(deck);
   }
 
-  function enterPassage() {
-    if (!ctx || pendingPassage === null || !recording.readyState) return;
-    recording.currentTime = pendingPassage;
-    pendingPassage = null;
-    ramp(phraseGain.gain, 1, ctx.currentTime, .21);
-  }
-
-  function cuePassage(offset) {
-    pendingPassage = offset;
-    clearTimeout(seekTimer);
-    if (!ctx) return;
-    const fade = !recording.paused && recording.readyState >= 2;
-    ramp(phraseGain.gain, 0, ctx.currentTime, fade ? .09 : 0);
-    seekTimer = setTimeout(enterPassage, fade ? 100 : 0);
+  async function unlock() {
+    if (levels.muted || hidden()) return false;
+    try {
+      if (!ctx && !setup()) return false;
+      const ready = ctx.state === 'running' ? null : ctx.resume();
+      // Issue both play() calls inside the same trusted gesture. The standby
+      // player is connected at zero gain; stop it as soon as it is unlocked.
+      if (!primed && audible()) {
+        primed = true;
+        const standby = decks.find(deck => deck !== target);
+        standby.media.play().then(() => {
+          if (standby !== target && standby !== live) standby.media.pause();
+        }).catch(error => { if (error.name === 'NotAllowedError') primed = false; });
+      }
+      syncPlayback(true);
+      if (ready) await ready;
+      syncPlayback();
+      return ctx.state === 'running';
+    } catch { return false; }
   }
 
   function scene(name) {
@@ -124,26 +173,42 @@
     if (name === 'pause') {
       lastScene = previous;
     } else if (name !== previous) {
-      if (previous === 'play') exploreTime = pendingPassage ?? recording.currentTime;
+      const position = target.offset ?? target.media.currentTime;
+      if (previous === 'play') exploreTime = position;
+      if (previous === 'boss' && name === 'recovery') bossTime = position;
+      if (name === 'recovery' || name === 'title') turboPlayers.clear();
       if (name === 'title') {
         era = 'later';
-        turboPlayers.clear();
         voices.clear();
         exploreTime = passages.play;
+        bossTime = passages.boss;
       }
-      // Reuse the gesture-unlocked element on mobile, including for the final cadence.
-      if ((name === 'win') !== (previous === 'win')) {
-        recording.pause();
-        recording.loop = name !== 'win';
-        recording.src = recording.loop ? loopSource : recording.dataset.cadence;
+      const offset = name === 'play' ? exploreTime :
+        name === 'boss' && previous === 'recovery' ? bossTime : passages[name];
+      if (live?.scene === name) {
+        // A fast retry can arrive while the recovery track is still loading.
+        if (target !== live) target.media.pause();
+        target = live;
+      } else {
+        const incoming = decks.find(deck => deck !== live && deck.scene === name) ||
+          decks.find(deck => deck !== live && deck !== target) || target;
+        if (incoming !== target && target !== live) target.media.pause();
+        if (incoming.gain && incoming.scene !== name) ramp(incoming.gain.gain, 0, ctx.currentTime, 0);
+        prepare(incoming, name, offset);
+        target = incoming;
       }
-      recording.playbackRate = 1;
-      cuePassage(name === 'play' ? exploreTime : passages[name]);
+      target.media.playbackRate = 1;
     }
     syncPlayback();
   }
 
-  recording.addEventListener('loadedmetadata', enterPassage);
+  for (const deck of decks) {
+    deck.media.addEventListener('loadedmetadata', () => { seek(deck); blend(deck); });
+    deck.media.addEventListener('playing', () => blend(deck));
+    deck.media.addEventListener('seeked', () => blend(deck));
+  }
+  prepare(decks[0], 'play', passages.play);
+  prepare(target, 'title', 0);
 
   function configure(options = {}) {
     for (const key of ['music', 'effects']) {
@@ -462,16 +527,16 @@
       const player = detail.player ?? 0;
       if (detail.active === false) {
         turboPlayers.delete(player);
-        if (!turboPlayers.size) recording.playbackRate = 1;
+        if (!turboPlayers.size) target.media.playbackRate = 1;
         return;
       }
       turboPlayers.add(player);
-      if (current === 'play' || current === 'boss') recording.playbackRate = 1.025;
+      if (current === 'play' || current === 'boss') target.media.playbackRate = 1.025;
     }
     if (type === 'win') turboPlayers.clear();
     if (type === 'fall') {
       turboPlayers.delete(detail.player ?? 0);
-      if (!turboPlayers.size) recording.playbackRate = 1;
+      if (!turboPlayers.size) target.media.playbackRate = 1;
     }
     if (type === 'anchor' && (detail.era === 'early' || detail.era === 'later')) era = detail.era;
     if (type === 'openingCatch' && current !== 'title') return;
@@ -689,5 +754,6 @@
     edgeLevel.gain.setTargetAtTime(.08 * strength + .65 * boost, t, .09);
     level.gain.setTargetAtTime((.10 + .51 * strength) * strength * (levels.lowMix ? .64 : 1), t, .075);
   }
-  window.DriftAudio = { unlock, scene, configure, fx, playSamples, wind };
+  window.DriftAudio = { unlock, scene, configure, fx, playSamples, wind,
+    needsGesture: () => !ctx || ctx.state !== 'running' || target.blocked || (!primed && audible()) };
 })();

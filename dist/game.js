@@ -53,7 +53,7 @@
   const zipHall = 2438;
   const localHardware = {
     bench:'Oscilloscope', press:'Four-bit ticket punch', gate:'I/O address decoder',
-    dispatch:'I/O address decoder', etherJack:'Ethernet jack', logicControl:'PCIe lane switch',
+    dispatch:'I/O address decoder', etherJack:'Transmit jack', etherReceiver:'Receive jack', logicControl:'PCIe lane switch',
   };
   const districtHardware = {
     packet:['Address switch','Port address decoder','Packet output queue'],
@@ -309,6 +309,7 @@
     if (!state) return null;
     const d = clone(state);
     d.worldTime = clock;
+    d.forwardCourse = true;
     for (const p of d.players) {
       for (const k of ['footwork','springReady','springTarget','springTime','springContactX','springContactY']) delete p[k];
       delete p.packetFlight;
@@ -489,7 +490,11 @@
     worldCache.clear();
     milestoneFlashes.clear();
     clearInput();
-    for (const p of state.players) p.camera = Math.max(0, p.x - 240);
+    for (const p of state.players) {
+      p.face = 1;
+      if (prior && !prior.forwardCourse) restoreForwardApproach(p);
+      p.camera = Math.max(0, p.x - 240);
+    }
     sharedCamera = state.players[0].camera;
     if (!state.loss && !state.pendingChallenge && chapterIds.includes(o.chapter) && o.chapter !== state.chapter)
       enterChapter(o.chapter);
@@ -599,8 +604,8 @@
         platform(1605 - wide, 309, 1025 + wide),
       ];
       objs = [
-        item('bench', 54, 322, 'WORKBENCH'),
-        item('history', 219, 322, 'ARCHIVE'),
+        item('bench', 155, 322, 'WORKBENCH'),
+        item('history', 252, 322, 'ARCHIVE'),
         item('ticket', 479, 322, early ? 'TIDE' : 'RAILS'),
         item('gate', 782, 309, 'I/O PORT'),
         item('anchor', 964, 309, early ? 'TO LATER' : 'TO EARLY'),
@@ -756,7 +761,7 @@
       : isDistrict(area)
         ? objs.find((o) => o.kind === 'console' && o.index === state.districts[area])
         : null;
-    const interlock = pending ? { x: pending.x + 172, y: pending.y, index: pending.index } : null;
+    const interlock = pending ? { x: pending.x + 28, y: pending.y, index: pending.index } : null;
     const level = {
       ps,
       objs,
@@ -785,8 +790,8 @@
     return { x: q.x + (q.slide || 0) * x, y: q.y + (q.bob || 0) * y };
   }
   const getWorld = (p) => world(p.area, p.era, state.boss.round);
-  function routeGuide(p, w = getWorld(p)) {
-    if (!active || paused || state.pendingChallenge || p.waiting || p.respawn || p.packetFlight) return null;
+  function routeGuide(p, w = getWorld(p), restoring = false) {
+    if (!restoring && (!active || paused || state.pendingChallenge || p.waiting || p.respawn || p.packetFlight)) return null;
     const first = (kind) => w.objs.find((o) => o.kind === kind);
     const nearest = (parts, x) => parts.reduce((a,b) => !a || Math.abs(b.x-x)<Math.abs(a.x-x) ? b : a,null);
     const point = (o, verb, label) => {
@@ -800,8 +805,8 @@
     };
     const changeEra = (era, destination) => {
       const anchors = w.objs.filter((o) => o.kind === 'anchor');
-      const near = anchors.find((o) => p.near?.kind==='anchor' && p.near.x===o.x);
-      return point(near || nearest(anchors,destination), 'Switch to', cap(era));
+      const anchor = nearest(anchors, destination);
+      return point(anchor, 'Switch to', cap(era));
     };
     if (isComponent(p.area) || isDistrict(p.area)) {
       const component=isComponent(p.area), step=component?state.chapterStep:state.districts[p.area];
@@ -812,7 +817,7 @@
       }
       if (!component) {
         const filed = state.completedDistricts.includes(p.area);
-        const berth = filed ? nearest(w.objs.filter(o=>['districtExit','return'].includes(o.kind)),p.x) : first('districtExit');
+        const berth = first('districtExit');
         return point(berth,filed?'Return to':'File',filed?'Harbor':'the manifest');
       }
       return null;
@@ -827,7 +832,8 @@
       if (p.gate===route && (round!==2 || (p.era==='early' && stamped)))
         return point(first('arrival'),'Punch','the manifest');
       if (p.clue!==ticket || !stamped || prediction(p.clues)?.winner!==route) {
-        const source=nearest(w.objs.filter(o=>o.kind==='raceTicket' && o.label===ticket),p.x);
+        const stands=w.objs.filter(o=>o.kind==='raceTicket' && o.label===ticket);
+        const source=stands.find(o=>o.x>=p.x-36) || stands.at(-1);
         return point(source,'Take',ticket+' ticket');
       }
       if (round===2 && p.era!=='early') return changeEra('early',p.x);
@@ -920,6 +926,19 @@
     }
     return first;
   }
+  // Older saves and optional map visits can resume beyond an unfinished stop.
+  // Reopen on its approach deck with the crew's inventory and repairs intact.
+  function restoreForwardApproach(p) {
+    const target = routeGuide(p, getWorld(p), true);
+    if (!target || p.x <= target.x + 40) return;
+    p.x = Math.max(0, target.x - 34);
+    p.y = target.y - 2;
+    p.vx = p.vy = 0;
+    p.ground = null;
+    p.near = null;
+    p.checkpoint = { x: p.x, y: p.y };
+    p.camera = Math.max(0, p.x - 230);
+  }
   function resetAt(p, area, era, x, y) {
     correctFlashes.delete(p);
     clearFootwork(p);
@@ -932,6 +951,7 @@
       vx: 0,
       vy: 0,
       ground: null,
+      face: 1,
       respawn: 0,
       near: null,
       buffer: 0,
@@ -981,6 +1001,8 @@
   function takeTicket(p, o, i) {
     const t = o.label, target = routeGuide(p);
     if (p.area === 'race') {
+      // The final early-revision reader needs the ticket stamped in the later revision.
+      if (state.boss.round === 2 && p.era === 'early' && p.stampedEra === 'later') return;
       if (p.clues[p.clues.length - 1] !== t) p.clues = [...p.clues.slice(-7), t];
     } else p.clues = [t];
     p.clue = t;
@@ -1039,12 +1061,16 @@
     notice('', 0);
     save();
   }
-  function shift(p, i, atFinish = false) {
-    const target = atFinish ? null : routeGuide(p);
+  function shift(p, i) {
+    const target = routeGuide(p);
     const dest = p.era === 'early' ? 'later' : 'early',
       keepV = p.vx,
       dir = p.face;
-    if (atFinish) resetAt(p, 'harbor', dest, 415, 320);
+    if (p.area === 'harbor' && state.routes.length === 1) {
+      resetAt(p, 'harbor', dest, 415, 320);
+      p.clue = '';
+      p.clues = [];
+    }
     else {
       p.era = dest;
       clearFootwork(p);
@@ -1070,11 +1096,17 @@
       state.routes.push(route);
       state.wallet += 13;
     }
-    if (route === 'train' && state.routes.length < 2) shift(p, i, true);
+    if (state.routes.length < 2) {
+      const era = route === 'train' ? 'early' : 'later';
+      resetAt(p, 'harbor', era, 415, 320);
+      p.clue = '';
+      p.clues = [];
+      sfx('anchor', i, { era });
+    }
     else {
       const previous = p.era;
-      const arrivalEra = route === 'train' ? (p.era === 'early' ? 'later' : 'early') : 'later';
-      resetAt(p, 'harbor', arrivalEra, state.routes.length === 2 ? 1614 : 894, 306);
+      const arrivalEra = 'later';
+      resetAt(p, 'harbor', arrivalEra, 1614, 306);
       if (previous !== arrivalEra) sfx('anchor', i, { era: arrivalEra });
       else sfx('portal', i);
       if (first && state.routes.length === 2) notice('Both deliveries complete.');
@@ -1094,6 +1126,7 @@
     }
     const berth = districtPorts[p.area];
     resetAt(p, 'harbor', p.era, berth ? berth - 45 : 842, 308);
+    restoreForwardApproach(p);
     notice('', 0);
     sfx('portal', i);
     save();
@@ -1129,7 +1162,7 @@
       return;
     }
     if (o.requiredEra && p.era !== o.requiredEra) {
-      notice('Cross the anchor to ' + cap(o.requiredEra) + '.');
+      shift(p, i);
       return;
     }
     // A first tap operates the part on the course. Visiting a repaired part
@@ -1160,6 +1193,7 @@
           model: state.model,
           clues: p.clues.slice(),
           quickInspection: quickStations() && index === 3 && index === step,
+          onCourse: index === step,
         }),
       )
       .then((outcome) => {
@@ -1290,7 +1324,7 @@
         break;
       case 'gate': {
         if (!p.clue) {
-          notice('Find the ' + (p.era === 'early' ? 'TIDE' : 'RAILS') + ' ticket to the left.');
+          takeTicket(p, {kind:'ticket', x:o.x, label:p.era === 'early' ? 'TIDE' : 'RAILS'}, i);
           return;
         }
         const trace = prediction(p.clues);
@@ -1328,9 +1362,12 @@
       case 'press':
         panelOpen(o.kind, p, i);
         break;
-      case 'anchor':
-        shift(p, i);
+      case 'anchor': {
+        const target = routeGuide(p);
+        // Once this contact is set, another tap must not send the runner to a revision behind them.
+        if (!target || target.kind === 'anchor') shift(p, i);
         break;
+      }
       case 'finish':
         deliver(p, i);
         break;
@@ -1392,7 +1429,7 @@
       }
       case 'arrival':
         if (p.gate) finishBoard(p, i);
-        else notice('Use the dispatch gate behind you.');
+        else notice('Dispatch the route first.');
         break;
     }
     publishHud(true);
@@ -1650,6 +1687,7 @@
       p.rideWord = spot?.rideWord || '';
       p.chatter = !!spot?.chatter;
       p.offered = spot?.offered || null;
+      if (spot) restoreForwardApproach(p);
     });
     sharedCamera = state.players[0].camera;
     const intro=window.LogicTraversal?.intro?.[id] || window.DeviceTraversal?.intro?.[id];
@@ -1775,7 +1813,7 @@
       return;
     }
     const lastCharge = state.integrity === 1;
-    const advice = reason === 'signal' ? 'Wait for the arm to lift.' : 'Hold Jump to cross the gap.';
+    const advice = reason === 'signal' ? 'Wait for the arm.' : 'Hold Jump for height.';
     notice((lastCharge ? 'Last charge. ' : '') + advice, lastCharge ? 4 : 2.3);
     save();
   }
@@ -1967,6 +2005,7 @@
     let closest = null,
       dist = 72 + (settings.autoAim === false ? 0 : 12);
     for (const o of w.objs) {
+      if (o.kind === 'etherReceiver') continue;
       const dx = Math.abs(p.x - o.x);
       const rangeY = o.kind === 'reflection' || (o.kind === 'lever' && p.era === 'later') ? 33 : 81;
       if (dx < dist && Math.abs(p.y - o.y) < rangeY) {
@@ -2067,7 +2106,16 @@
       p.respawn -= dt;
       if (p.respawn <= 0) {
         p.respawn = 0;
-        p.x = p.checkpoint.x;
+        // Leave room for a fresh running jump when the last safe step was at the lip.
+        const mark = p.checkpoint;
+        const runway = w.ps.find(q => {
+          const at = deck(q, clock);
+          return solid(q) && Math.abs(at.y - mark.y) < 3 && mark.x >= at.x && mark.x <= at.x + q.w;
+        });
+        const surface = runway && deck(runway, clock);
+        p.x = runway && surface.x + runway.w - mark.x < 70
+          ? Math.max(surface.x + 12, surface.x + runway.w - 98) : mark.x;
+        p.face = 1;
         p.y = p.checkpoint.y - 10;
         p.vx = p.vy = 0;
         p.blink = 0.7;
@@ -2091,7 +2139,8 @@
       }
     }
     const h = held[i],
-      dir = (h.right ? 1 : 0) - (h.left ? 1 : 0),
+      braking = !!h.left,
+      dir = h.right && !braking ? 1 : 0,
       wasGround = p.ground !== null;
     const startY = p.y, previousGround=p.ground;
     const gait = p.footwork;
@@ -2118,14 +2167,14 @@
     // On deck vx is the runner's speed relative to the surface. In flight it
     // is world velocity. Boots steer more weakly without a surface to push on.
     const targetVX = wasGround ? dir * speed : dir ? p.supportVX + dir * speed : p.supportVX;
-    const reversing = wasGround && dir*p.vx<0;
-    if (reversing && p.face!==dir && !gait.pivot && Math.abs(p.vx)>=155) {
+    const stopping = wasGround && braking;
+    if (stopping && !gait.pivot && p.vx>=155) {
       gait.pivot = 0.16;
       sfx('pivot', i, {surface:w.ps[p.ground]?.type});
     }
-    const acceleration = wasGround ? (reversing ? 2480 : dir ? 1660 : 2150) : dir ? 1000 : 525;
+    const acceleration = wasGround ? (stopping ? 2480 : dir ? 1660 : 2150) : braking ? 1250 : dir ? 1000 : 525;
     p.vx = moveTo(p.vx, targetVX, acceleration * dt);
-    if (dir) p.face = dir;
+    p.face = 1;
     const approach = wasGround ? null : approachingSpring(p,w,dir);
     p.springReady = wasGround ? clock<=gait.until && p.ground===gait.landingPad : !!approach;
     p.springTarget = p.springReady && wasGround ? {deck:p.ground,x:p.x,y:p.y} : approach;
@@ -2169,7 +2218,12 @@
     }
     p.buffer = Math.max(0, p.buffer - dt);
     const oldX = p.x;
-    p.x = clamp(p.x + (p.vx - (tookOff ? p.supportVX : 0)) * dt, 0, w.end);
+    // The active contact catches a runner at its socket, even during a boost.
+    // Crossing eras and repairing the machine release the next stretch of track.
+    const goal = routeGuide(p, w);
+    const end = goal && goal.x >= oldX - 10 ? Math.min(w.end, goal.x + 8) : w.end;
+    p.x = clamp(p.x + (p.vx - (tookOff ? p.supportVX : 0)) * dt, 0, Math.max(oldX, end));
+    if (p.x >= end && p.vx > 0) p.vx = 0;
     runnerVelocity[i] = (p.x - oldX) / dt;
     let lift = 0;
     if (p.area === 'thermal' && !wasGround) {
@@ -2281,7 +2335,7 @@
       const marker = 'interlock-' + w.interlock.index;
       if (!p.auto[marker]) {
         p.auto[marker] = true;
-        notice('Use the machine behind you.');
+        notice('Use this station.');
       }
     }
     if (p.area === 'race' && state.boss.round === 1 && p.x > 660 && oldX <= 660 && !p.chatter) {
@@ -2303,7 +2357,7 @@
     }
     if (p.area !== 'harbor' && !state.discoveries['correction'] && p.x > 360) {
       state.discoveries.correction = true;
-      notice('Tap Jump in midair. Land to recharge.');
+      notice('Jump again for a boot boost.');
       save();
     }
     for (const t of w.traps) {
@@ -2335,7 +2389,7 @@
     if (got) {
       if (!state.discoveries.turbo && p.turbo >= 45) {
         state.discoveries.turbo = true;
-        notice('Tap Turbo to sprint.');
+        notice('Turbo charged.');
       }
       save();
     }
@@ -3102,7 +3156,7 @@
     g.save();
     g.translate(x, y);
     const float = Math.sin(t * 2.4 + x) * 2;
-    if (o.kind === 'etherJack') {
+    if (o.kind === 'etherJack' || o.kind === 'etherReceiver') {
       poly(g, TEAL, [
         [-15, 0],
         [-13, -23],
@@ -3657,6 +3711,7 @@
       stride: p.moveT,
       time: clock,
       impact: p.landingImpact || 0,
+      landingKey: p.footwork,
       jet: (p.jetTime || 0) / 0.16,
       pivot: (p.footwork?.pivot || 0) / 0.16,
       launch: (p.footwork?.launch || 0) / 0.16,
@@ -3988,11 +4043,15 @@
       const minX = Math.min(...group.map((q) => q.x)),
         maxX = Math.max(...group.map((q) => q.x));
       const middle = (minX + maxX) / 2;
-      const look = (group.reduce((v, a) => v + a.vx / 326, 0) / group.length) * width * 0.085;
+      const look = width * 0.065;
       const target = clamp(middle - width * 0.43 + look, 0, Math.max(0, w.end - width + 15));
       let cam = separated ? p.camera : sharedCamera;
       if (!Number.isFinite(cam) || Math.abs(cam - target) > width * 0.83) cam = target;
-      else cam = mix(cam, target, 1 - Math.exp(-Math.max(0, dt) * (settings.reducedMotion ? 14 : 7)));
+      else if (target > cam || minX < cam + width * 0.16) {
+        // Let a moving deck rock under the courier without rocking the whole view.
+        // A respawn or a co-op rejoin can still bring the camera back to the crew.
+        cam = mix(cam, target, 1 - Math.exp(-Math.max(0, dt) * (settings.reducedMotion ? 14 : 7)));
+      }
       if (separated) p.camera = cam;
       else {
         sharedCamera = cam;

@@ -273,11 +273,10 @@
           target: { x: b.x + b.w / 2, y: b.y },
         });
         objs.push({
-          kind: 'etherJack',
+          kind: 'etherReceiver',
           x: b.x + b.w / 2,
           y: b.y,
           label: 'RX',
-          target: { x: a.x + a.w / 2, y: a.y },
         });
       }
       // Both eras share these bolted bays. A clock contact and the repair controls can be reached on foot.
