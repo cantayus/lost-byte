@@ -28,6 +28,6 @@ Use `scripts/compose-harbor-courses.py` with the same output and sample director
 
 ## Credits
 
-Created by [Cantay Caliskan](https://www.cantaycaliskan.net/). The ten original chapter scores feature acoustic samples from [Versilian Studios Chamber Orchestra](https://github.com/sgossner/VSCO-2-CE) (CC0). The campus, recovery, victory and trailer cues adapt [“Spectacle Carousel” by 3xBlast](https://opengameart.org/content/spectacle-carousel) under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Game and trailer credits](dist/credits.html)
+Created by [Cantay Caliskan](https://www.cantaycaliskan.net/). The ten original chapter scores feature acoustic samples from [Versilian Studios Chamber Orchestra](https://github.com/sgossner/VSCO-2-CE) (CC0). The trailer rearranges original Lost Byte melodies. The campus, recovery and victory cues adapt [“Spectacle Carousel” by 3xBlast](https://opengameart.org/content/spectacle-carousel) under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Game and trailer credits](dist/credits.html)
 
 The bundled Atkinson Hyperlegible and Barlow Condensed fonts use the SIL Open Font License 1.1. [Atkinson license](dist/assets/atkinson-license.txt) · [Barlow license](dist/assets/barlow-license.txt)
