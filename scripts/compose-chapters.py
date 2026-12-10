@@ -1,251 +1,494 @@
 #!/usr/bin/env python3
-"""Compose Lost Byte's ten loopable chapter pieces from notation and acoustic models.
+"""Render Lost Byte's original chapter pieces from the printed lead sheets below.
 
-Combine hand-written melodies with modeled instruments and Versilian Studios'
-CC0 VSCO 2 Community Edition recordings of flute, harp, marimba and cello.
-Use Python with NumPy/SciPy and FFmpeg on PATH. Fetch the pinned WAVs with
-fetch-score-samples.py <cache>, then run compose-chapters.py <out> --samples <cache>.
-A dash sustains the preceding note; a dot leaves space. Numbers are scale degrees
-relative to each piece's tonic. Every row is one measure of equal subdivisions.
+Fetch the pinned CC0 VSCO 2 CE recordings with fetch-score-samples.py <cache>.
+Run compose-chapters.py <output> --samples <cache> with Python, NumPy, SciPy and
+FFmpeg. --keep-wave retains mastered 44.1 kHz PCM for editors. --cues writes
+sample-accurate loop lengths and rival entry positions without rendering audio.
+
+Each named row has a chord followed by a bar of scale degrees. Dashes sustain,
+dots leave a rest, and # or b inflects an individual pitch. Letters in the form
+repeat a written bar; each group of four bars is a musical phrase.
 """
 from __future__ import annotations
 import argparse
 import hashlib
+import itertools
 import json
 import math
+import re
 import shutil
 import subprocess
 import warnings
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
 from pathlib import Path
-
+from dataclasses import dataclass
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
 
 SR = 44100
 TAU = 2 * math.pi
-MAJOR = (0, 2, 4, 5, 7, 9, 11)
-DORIAN = (0, 2, 3, 5, 7, 9, 10)
-MIXOLYDIAN = (0, 2, 4, 5, 7, 9, 10)
-LYDIAN = (0, 2, 4, 6, 7, 9, 11)
-MINOR = (0, 2, 3, 5, 7, 8, 10)
+SCALES = {
+    "major": (0, 2, 4, 5, 7, 9, 11),
+    "minor": (0, 2, 3, 5, 7, 8, 10),
+    "dorian": (0, 2, 3, 5, 7, 9, 10),
+    "mixolydian": (0, 2, 4, 5, 7, 9, 10),
+}
+ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII")
 
 
 @dataclass(frozen=True)
 class Piece:
     title: str
     tonic: int
-    scale: tuple[int, ...]
-    pulse: float
-    pulses: int
+    mode: str
+    bpm: float
+    beats: int
     grid: int
     middle: int
-    melody: str
-    chords: str
-    # Each entry selects a line from the manuscript below.
-    form: str
     voice: str
     partner: str
+    hook: str
+    form: tuple[int, ...]
+    melody: tuple[tuple[str, ...], ...]
+    chords: tuple[str, ...]
+
+    @property
+    def scale(self):
+        return SCALES[self.mode]
+
+    @property
+    def bar(self):
+        return self.beats * 60 / self.bpm
+
+    @property
+    def rival_end(self):
+        return self.middle + (12 if len(self.form) == 40 else 8)
+
+    def section(self, bar):
+        return self.middle <= bar < self.rival_end
+
+
+def song(title, tonic, mode, bpm, beats, grid, lead, companion, hook, form, notation, rival=12):
+    lines = [s.strip().split(":") for s in notation.strip().splitlines() if s.strip()]
+    order = tuple(ord(c) - 65 for c in form if c != " ")
+    melody = tuple(tuple(m.split()) for chord, m in lines)
+    assert len(melody) == max(order) + 1 and all(len(m) == grid for m in melody), title
+    chords = tuple(lines[i][0].strip() for i in order)
+    return Piece(
+        title, tonic, mode, bpm, beats, grid, rival, lead, companion, hook, order, melody, chords
+    )
 
 
 PIECES = {
-    "harbor": Piece(
-        "Brass Bell Ferry",
+    "harbor": song(
+        "The Ferry Whistle",
         62,
-        MAJOR,
-        132,
-        6,
-        6,
+        "major",
+        116,
+        4,
         8,
-        """
-3 - 5 6 - 5 | 2 - - . 3 2 | 1 - 3 5 - 8 | 7 - 5 2 - .
-3 5 6 8 - 6 | 4 - - 3 2 . | 5 - 4 2 - 7 | 1 - - . . 2
-6 - 8 10 - 9 | 8 - 6 4 5 - | 7 8 9 7 - 5 | 6 - - 5 3 2
-3 - 5 8 - 9 | 8 - 6 4 - 3 | 2 4 7 9 - 7 | 8 - - 5 . .
-""",
-        "1 5 1 5 6 4 5 1 6 4 5 6 1 4 5 1",
-        "ABCDEFGHIJKLMNOP",
         "nylon",
-        "reed",
+        "clarinet",
+        "Three falling notes from a ferry whistle and a two-note run back up the gangway.",
+        "ABAC ABDE FGHI JKJL MNOP ABQR",
+        """
+        I: 5 - 3 1 - . 2 3
+        V: 5 - 6 5 2 - - .
+        I: 3 2 1 - 1 - . .
+        ii: 4 - 6 4 2 - 3 4
+        V7: 5 - 2 . 7 - - .
+        IV: 6 - - 8 6 5 4 -
+        I6: 5 - 3 . 1 2 3 -
+        ii7: 4 - - 6 9 - 6 4
+        V7: 7 - 5 4 2 - . .
+        I: 8 - 5 3 - . 5 6
+        V: 9 - 7 5 2 - 5 7
+        IV: 6 5 4 - 4 - 6 8
+        vi: 8 - 6 3 - . 5 6
+        ii: 9 - 6 4 2 - 4 6
+        V: 7 - 9 7 5 - 2 5
+        V7: 4 - 2 . 7 - - .
+        V7: 2 - 4 2 7 - 5 7
+        I: 8 - 5 3 1 - - .
+        """,
     ),
-    "memory": Piece(
-        "The Refresh Waltz",
+    "memory": song(
+        "Remember the Ripple",
         67,
-        LYDIAN,
-        58,
+        "major",
+        108,
         3,
         6,
-        8,
+        "vibes",
+        "flute",
+        "A G held above the bass, a little B–A–G turn, then a longer answer on D.",
+        "ABDC ABDE FGHI JKLI MNOP ADQR",
         """
-5 - - 4 3 - | 2 - - . 5 - | 6 - 5 - 3 - | 2 - - - . .
-5 - 8 - 7 5 | 4 - - 3 2 - | 3 - 5 - 2 - | 1 - - - . 3
-6 - 8 9 10 - | 9 - - - 5 4 | 7 - 6 - 4 - | 5 - - - . .
-5 - - 8 7 - | 6 - - 4 3 2 | 2 - 5 - 7 - | 8 - - - . .
-""",
-        "1 2 6 5 1 2 3 1 6 2 7 5 1 2 5 1",
-        "ABCDEFGHIJKLMNOP",
-        "glass",
-        "cello",
+        I: 1 - 3 2 1 5
+        V: 2 - 5 - 2 .
+        I: 3 2 1 - . .
+        IV: 4 - 6 5 4 6
+        V7: 5 - 4 2 7 .
+        vi: 6 - 8 7 6 3
+        I6: 5 - 3 2 1 -
+        ii: 4 6 9 - 6 4
+        V7: 7 - 5 2 - .
+        I: 8 - 10 9 8 5
+        V: 9 - 7 5 2 7
+        IV: 6 8 6 5 4 -
+        vi: 8 - 6 3 5 6
+        ii: 9 - 6 4 2 6
+        V: 7 9 7 5 2 5
+        V7: 4 - 2 7 - .
+        V7: 2 4 7 5 2 7
+        I: 8 - 5 3 1 -
+        """,
     ),
-    "tensor": Piece(
-        "Five Shuttles",
-        60,
-        DORIAN,
-        88,
-        5,
-        10,
+    "tensor": song(
+        "Two Hands on the Loom",
+        57,
+        "minor",
+        124,
+        4,
         8,
-        """
-1 . 3 4 - . 5 . 3 - | 2 - . 5 . 6 5 - . . | 3 . 5 6 - . 8 . 5 - | 4 - 2 - . . 1 - . .
-1 3 . 4 5 - 6 . 5 - | 7 . 6 - 4 . 2 - . . | 5 - . 3 2 - 4 . 2 - | 1 - - . . . 3 4 5 .
-8 - 9 . 10 - . 8 6 - | 7 . 9 7 . 5 4 - . . | 6 - 8 . 9 - . 6 5 - | 4 . 2 - . 4 5 - . .
-5 . 3 4 - . 6 . 8 - | 7 - . 5 . 4 2 - . . | 5 6 . 4 3 - 2 . 4 - | 1 - - - . . 5 . . .
-""",
-        "1 4 6 4 1 7 4 1 6 7 4 2 1 7 4 1",
-        "ABCDEFGHIJKLMNOP",
         "marimba",
-        "finger",
+        "upright",
+        "Two quick low As, an upward third and fifth, with a clipped stitch before the reply.",
+        "ABAC GCDE FGHI JKLM JNOP ABQR",
+        """
+        i: 1 1 . 3 5 - 3 .
+        iv: 4 - 6 5 4 - 2 .
+        i: 3 2 1 . 1 - . .
+        ii°: 2 2 . 4 6 - 4 .
+        V7: 5 - #7 . 2 - 5 .
+        VI: 6 - 8 6 3 . 5 6
+        III: 7 - 5 3 - 5 7 .
+        iv: 8 8 . 6 4 - 6 .
+        V7: #7 - 9 . 5 - . .
+        i: 8 8 . 5 10 - 8 .
+        iv: 11 - 8 6 4 - 6 .
+        V: 9 #7 5 . 5 - 2 .
+        VI: 10 10 . 8 6 - 3 .
+        iv: 8 6 . 4 6 - 8 .
+        ii°: 9 9 . 6 4 - 2 .
+        V7: #7 9 . 5 #7 - 9 .
+        V7: 5 . #7 9 5 - #7 .
+        i: 8 - 5 3 1 - - .
+        """,
     ),
-    "orchard": Piece(
-        "Pocket Escapement",
+    "orchard": song(
+        "Tick, Tock, Take Off",
         65,
-        MAJOR,
-        82,
+        "major",
+        112,
         2,
         4,
-        16,
-        """
-3 . 5 6 | 5 - 3 . | 4 6 5 - | 2 - . . 
-3 . 5 8 | 7 5 3 . | 2 4 7 - | 1 - . 2 
-3 2 3 5 | 6 - 5 . | 4 . 6 8 | 7 - 5 2
-6 . 8 10 | 9 - 8 6 | 7 . 5 2 | 3 - - . 
-8 . 7 8 | 9 7 6 - | 8 6 4 . | 5 - . 3
-4 5 6 8 | 7 - 5 . | 6 . 4 2 | 1 - . .
-""",
-        "1 1 4 5 1 3 5 1 1 6 4 5 1 3 5 1 6 4 5 1 4 5 4 5 1 6 4 5 4 5 4 1",
-        "ABCDEFGHIJKLEFGHMNOPQRSTIJKLUVWX",
         "mandola",
         "oboe",
+        "A three-note windup leaves a little space where the second clock hand answers.",
+        "ABCD ABCE FGHI FGHJ KLMN OPQR OPQS TUVW ABCE ABXY",
+        """
+        I: 3 5 3 .
+        V: 2 - 7 .
+        IV: 4 6 5 4
+        V7: 2 - 7 2
+        I: 3 2 1 -
+        vi: 6 8 6 .
+        iii: 5 - 3 .
+        ii: 4 6 4 2
+        V: 5 - 7 .
+        I: 3 - 1 .
+        IV: 6 - 8 6
+        I6: 5 - 3 .
+        ii7: 4 . 6 9
+        V7: 7 5 2 .
+        I: 8 10 8 .
+        V: 9 - 7 .
+        IV: 6 8 6 4
+        V7: 7 - 5 7
+        I: 8 5 3 -
+        vi: 8 - 6 3
+        ii: 9 6 4 .
+        V: 7 - 5 2
+        V7: 4 2 7 .
+        V7: 2 4 7 5
+        I: 8 - 3 1
+        """,
+        rival=20,
     ),
-    "board": Piece(
-        "Copper Footpaths",
-        60,
-        MIXOLYDIAN,
-        78,
+    "board": song(
+        "A Path Made of Copper",
+        64,
+        "major",
+        108,
         4,
         8,
-        8,
-        """
-. 3 5 - 6 - 5 3 | 4 - . 4 2 - - . | . 1 3 5 7 - 6 5 | 4 - - - . 2 3 .
-. 3 5 - 8 - 7 5 | 6 - - 4 2 - . 1 | 2 - 4 - 3 2 - . | 1 - - - . . 3 4
-5 - 7 - 8 9 - 7 | 6 - - . 4 3 2 . | 4 - 6 8 7 - 5 4 | 3 - - - - . 2 .
-. 3 5 - 7 8 - 5 | 6 - 8 6 4 - 3 1 | 2 - 4 - 5 4 2 . | 1 - - - . 5 . .
-""",
-        "1 4 1 7 1 4 7 1 5 4 7 1 1 4 7 1",
-        "ABCDEFGHIJKLMNOP",
-        "tines",
+        "upright",
         "finger",
-    ),
-    "storage": Piece(
-        "Turn of the Platter",
-        62,
-        MINOR,
-        142,
-        6,
-        6,
-        8,
+        "A warm G-sharp leans down to E; the B after the rest keeps pointing up the path.",
+        "ABDC ABEI FGHE JKML GNOP ADQR",
         """
-8 - 7 5 - 3 | 4 5 6 5 - . | 7 - 5 4 3 - | 2 - - . 3 5
-8 - 7 6 - 3 | 4 - - 6 5 4 | 3 - 2 7 - 2 | 1 - - . . .
-3 5 8 9 - 8 | 6 - - 8 7 6 | 7 9 11 10 - 9 | 5 - - 4 3 .
-6 - 8 10 - 8 | 7 - 5 2 - . | 4 6 5 3 2 - | 1 - - . 3 5
-8 - 7 5 - 3 | 6 - 4 2 - . | 3 5 7 5 2 - | 1 - - . . .
-""",
-        "1 4 7 5 6 4 7 1 1 6 7 3 4 5 4 1 1 4 5 1",
-        "ABCDEFGHIJKLMNOPQRST",
-        "felt",
-        "thumb",
+        I: 3 - 2 . 1 - 5 -
+        IV: 6 - 4 3 1 - . .
+        I: 3 - 2 1 1 - . .
+        ii7: 4 - 2 . 6 - 4 2
+        V7: 2 - 4 2 7 - . .
+        vi: 6 - 8 6 3 - 5 6
+        IV: 8 - 6 . 4 - 3 4
+        V7/V: 2 - #4 6 9 - 6 #4
+        V: 7 - 5 . 2 - 5 7
+        I: 10 - 9 . 8 - 5 8
+        IV: 11 - 8 6 4 - 6 8
+        V7: 9 - 7 5 4 - 2 .
+        vi: 8 - 6 . 3 - 5 6
+        ii: 9 - 6 4 2 - 4 6
+        IV: 8 - 6 . 4 - 6 8
+        V7: 7 9 7 5 2 - 4 2
+        V7: 2 - 4 . 7 - 5 7
+        I: 8 - 5 3 1 - - .
+        """,
     ),
-    "power": Piece(
-        "The Lantern Reserve",
-        58,
-        MAJOR,
-        68,
+    # D-minor's falling sixth (upper tonic to minor third) gives the disk waltz its sigh.
+    # The sharp seventh deliberately appears ONLY above A7. V7 in bar 12 opens the rival.
+    "storage": song(
+        "The Keeping Room",
+        62,
+        "minor",
+        112,
         3,
         6,
-        8,
-        """
-3 - - 2 1 - | 5 - - - 3 - | 6 - 5 - 4 - | 2 - - - . .
-3 - 5 - 6 - | 8 - - 7 5 - | 4 - - 2 7 - | 1 - - - . 3
-6 - - 8 9 - | 10 - 9 - 8 - | 7 - - 5 3 - | 5 - - - . .
-4 - 6 8 9 - | 8 - - 6 4 - | 7 - 5 - 2 - | 3 - - - . .
-3 - - 5 8 - | 6 - 5 - 4 - | 2 - 4 - 7 - | 8 - - - - .
-""",
-        "1 3 4 5 1 6 5 1 6 4 3 5 4 6 5 1 1 4 5 1",
-        "ABCDEFGHIJKLMNOPQRST",
-        "concertina",
+        "nylon",
         "cello",
+        "A turning six-beat waltz. The held upper D drops to F, then takes the stairs back up.",
+        "ABCD ABEF GHIJ KLMN GHOJ ABPQ",
+        """
+        i: 8 - - 3 4 5
+        VI: 6 - 5 4 3 -
+        iv: 4 - - 6 5 4
+        V7: 2 - #7 - 5 -
+        III: 5 - 8 7 5 3
+        i: 1 - - - . .
+        iv: 4 . 6 8 6 -
+        i: 5 - 3 2 1 -
+        VI: 6 - 8 9 10 -
+        V7: 9 - - #7 5 .
+        i: 8 8 . 5 3 -
+        VII: 7 - 9 - 7 6
+        VI: 6 6 . 8 10 -
+        V7: 9 - #7 - 5 .
+        iv: 4 - 6 5 4 2
+        V7: 5 - 2 - #7 -
+        i: 8 - - 5 1 -
+        """,
     ),
-    "thermal": Piece(
-        "Through the Copper Leaves",
-        62,
-        LYDIAN,
-        68,
+    # 3+3+2 riff sits across ordinary 4/4. The F-natural chord, rather than F#,
+    # is its characteristic colour. In the answer, the bass and attack can trade.
+    "power": song(
+        "Copper Soles",
+        55,
+        "mixolydian",
+        118,
         4,
         8,
-        8,
+        "mandola",
+        "pizz",
+        "A three-three-two copper-strut riff: low G, a snapped D, then F and upper G.",
+        "ABCD ABED FGHI JKLM FGNO ABPQ",
         """
-. . 3 4 5 - - - | 6 - - - . 5 3 - | . 2 4 - 3 - 2 - | 1 - - - - . . .
-. . 3 5 8 - 7 - | 6 - - 4 3 - . 2 | 5 - - 4 2 - 7 - | 1 - - - . . 2 3
-6 - - 8 9 - - 8 | 7 - 5 - - . 4 - | 6 8 10 - 9 - 6 - | 5 - - - - . . .
-. 3 4 5 8 - - 7 | 6 - - 5 4 - 3 - | 2 - 4 - 7 - 9 - | 8 - - - - . . .
-""",
-        "1 6 2 1 1 2 5 1 6 3 2 5 1 2 5 1",
-        "ABCDEFGHIJKLMNOP",
+        I: 1 - . 5 - . 7 8
+        VII: 7 - . 4 - 3 2 .
+        IV: 4 - . 6 - . 8 9
+        I: 8 - 5 . 3 - 1 .
+        v: 5 - 9 10 9 - 5 .
+        IV: . 6 8 - 6 . 4 -
+        I: 5 . 3 1 - . 2 3
+        VII: 7 . 9 11 - 9 7 -
+        v: 9 - . 5 7 . 5 .
+        I: 8 5 . 3 - 5 7 8
+        VII: 11 9 . 7 - 4 7 9
+        IV: 11 8 . 6 - 8 9 11
+        I: 10 - 8 . 5 - 3 .
+        IV: . 8 11 - 9 8 6 -
+        v: 9 - 7 . 5 . 2 -
+        VII: 7 - . 4 - . 2 4
+        I: 8 - 5 . 3 . 1 -
+        """,
+    ),
+    # Two broad beats each bar; short pickups belong to the preceding beat.
+    # The flute gets a full breath at each fourth measure. Its answer changes register.
+    "thermal": song(
+        "Under the Fanblades",
+        65,
+        "major",
+        90,
+        2,
+        6,
         "flute",
         "harp",
+        "Two broad beats in 6/8, a sustained C followed by the soft A–G–F downstroke.",
+        "ABCD EBCF GHIJ KLMN GHOJ ABPQ EBRJ STUV",
+        """
+        I: 5 - - 3 2 1
+        IV: 4 - - 6 5 4
+        ii: 2 3 4 6 - 4
+        V: 5 - - - . .
+        vi: 6 - - 8 7 6
+        I: 1 - - - . .
+        IV: 6 - 8 11 - 10
+        I: 8 - - 5 3 2
+        ii7: 4 - 6 9 - 8
+        V7: 7 - 5 2 - .
+        vi: 8 - 8 6 5 3
+        IV: 6 - 8 11 10 8
+        ii: 9 - 9 6 4 2
+        V: 7 - 9 12 - .
+        vi: 8 - 6 3 5 6
+        V7: 9 - - 7 5 4
+        I: 3 - 2 1 - .
+        ii: 9 - - 6 4 2
+        IV: 8 - 6 4 - 3
+        ii: 4 - 6 9 - 8
+        V7: 7 - 5 2 - 7
+        I: 8 - - - . .
+        """,
     ),
-    "network": Piece(
-        "The Seven-Pulse Reply",
+    # Compact ping and long held reply. Bar 11 asks the first secondary dominant;
+    # the rival responds two octaves above the bass, leaving a gap after each packet.
+    "network": song(
+        "Return Address",
+        57,
+        "major",
+        128,
+        4,
+        8,
+        "upright",
+        "nylon",
+        "Short E–E–C-sharp call, answered by a held B. The resting eighths are part of the tune.",
+        "ABCD ABEF GHIJ KLMN GHOP ABCQ",
+        """
+        I: . 5 5 . 3 - 8 .
+        ii7: 9 - - . 6 4 2 .
+        IV: . 6 6 . 4 - 8 .
+        V7: 7 - 5 . 2 - . .
+        vi: . 3 6 . 8 7 6 .
+        I: 5 - 3 . 1 - . .
+        IV: 4 . 6 8 - . 6 .
+        I6: 3 . 5 8 - . 5 .
+        V7/V: 2 . #4 6 - 9 6 .
+        V: 5 - 7 9 - - . .
+        I: 8 . . 10 8 . 5 3
+        vi: 6 . . 8 6 . 3 1
+        ii: 9 . . 11 9 . 6 4
+        V7: 9 7 5 . 2 - . .
+        ii7: 2 . 6 4 9 - 8 6
+        V7: 7 - - . 5 . 2 .
+        I: 8 - 5 3 1 - . .
+        """,
+    ),
+    # This is a little revolving music box, not a second minor waltz. The initial
+    # arpeggio is repeated across the subdominant before the rising melody rings free.
+    "prism": song(
+        "Three Pieces of Light",
         60,
-        DORIAN,
-        151,
-        7,
-        7,
-        8,
+        "major",
+        126,
+        3,
+        6,
+        "harp",
+        "marimba",
+        "The opening broken-chord staircase C–E–G–C rings over beat three; three distinct high notes answer.",
+        "ABCD EBFG HIJK LMNO HIPK ABQR EHJK STUV",
         """
-1 3 - . 5 4 - | . . 3 2 - 1 . | 2 4 - . 6 5 - | . 4 2 - . . .
-3 5 - 6 8 - . | . 6 4 - 2 4 - | 5 4 2 . 7 2 - | 1 - - . . . .
-5 8 - . 9 10 - | . 10 9 8 - 6 . | 6 9 - 8 7 - . | . . 7 5 - 4 2
-3 5 - . 8 6 - | . 6 5 4 - 2 . | 5 4 2 . 7 2 - | 1 - - . . 5 .
-""",
-        "1 1 4 4 1 4 7 1 6 4 2 5 1 4 7 1",
-        "ABCDEFGHIJKLMNOP",
-        "mutedhorn",
-        "thumb",
-    ),
-    "prism": Piece(
-        "A Window Full of Stars",
-        63,
-        MAJOR,
-        148,
-        9,
-        9,
-        8,
-        """
-3 - 5 8 - - 7 5 - | 6 - - 5 - 4 3 - . | 2 - 4 7 - 9 8 - 7 | 5 - - - - . . . .
-3 - 5 8 - 9 10 - 8 | 6 - 8 9 - - 6 4 - | 5 - 3 2 - - 7 9 - | 8 - - - - - . . 5
-6 8 10 13 - - 12 10 - | 9 - - 7 - 5 3 - . | 8 - 10 11 - 9 7 - 5 | 6 - - - . 4 3 2 .
-3 - 5 8 - - 10 9 - | 8 - 6 4 - - 3 2 - | 2 - 4 7 - 9 7 5 - | 8 - - - - - . . .
-""",
-        "1 4 5 5 1 6 5 1 6 3 4 4 1 4 5 1",
-        "ABCDEFGHIJKLMNOP",
-        "vibes",
-        "viola",
+        I: 1 3 5 8 - .
+        IV: 4 6 8 11 - .
+        ii7: 9 - 6 4 6 9
+        V: 7 - - 5 - .
+        vi: 6 8 10 8 - 6
+        V7: 9 - 7 5 4 2
+        I: 3 - 2 1 - .
+        IV: 11 - 10 8 6 -
+        vi: 10 - 8 6 3 -
+        ii: 9 - 11 9 6 4
+        V7: 7 - 9 12 - .
+        I: 8 5 . 10 8 .
+        IV6: 8 6 . 11 8 .
+        ii: 9 6 . 11 9 .
+        V7: 12 9 . 7 5 2
+        IV: 6 8 11 13 11 8
+        ii: 4 6 9 11 - 9
+        I: 10 - 8 5 3 .
+        IV: 11 - . 8 6 4
+        ii: 9 - 6 4 2 .
+        V7: 5 7 9 12 9 7
+        I: 8 - - 3 1 -
+        """,
     ),
 }
+
+
+@dataclass(frozen=True)
+class Chord:
+    root: int
+    tones: tuple[int, ...]
+    bass_pc: int
+
+
+def parse_chord(piece, symbol):
+    base, _, target = symbol.partition("/")
+    m = re.fullmatch(r"([ivIV]+)(°?)(6|7)?", base)
+    if not m:
+        raise ValueError(f"Unsupported chord {symbol} in {piece.title}")
+    name, dim, ext = m.groups()
+    tonic = piece.tonic
+    scale = piece.scale
+    if target:
+        tonic += scale[ROMAN.index(target.upper())]
+        scale = SCALES["major"]
+    root = (tonic + scale[ROMAN.index(name.upper())]) % 12
+    third = 3 if dim or name.islower() else 4
+    intervals = [0, third, 6 if dim else 7]
+    if ext == "7":
+        intervals.append(10)
+    tones = tuple((root + n) % 12 for n in intervals)
+    return Chord(root, tones, tones[1] if ext == "6" else root)
+
+
+def nearest_pc(pc, target, low, high):
+    return min((n for n in range(low, high + 1) if n % 12 == pc), key=lambda n: abs(n - target))
+
+
+def harmony(piece):
+    """Close, connected upper voices above an independent functional bass."""
+    previous = (53, 58, 62)
+    bass = 44
+    allbars = []
+    for s in piece.chords:
+        ch = parse_chord(piece, s)
+        # In seventh chords the third and seventh identify the function. Keep
+        # both, and leave the fifth to the bass and optional arpeggio notes.
+        shell = ch.tones if len(ch.tones) == 3 else (ch.tones[0], ch.tones[1], ch.tones[3])
+        candidates = []
+        for perm in itertools.permutations(shell):
+            for low in range(48, 63):
+                if low % 12 != perm[0]:
+                    continue
+                v = [low]
+                for pc in perm[1:]:
+                    v.append(v[-1] + (pc - v[-1]) % 12)
+                if v[-1] - v[0] > 16 or v[-1] > 75:
+                    continue
+                move = sum(abs(a - b) for a, b in zip(v, previous))
+                # Avoid repeated muddy roots and keep the lead clear above.
+                cost = move + 0.44 * abs(v[1] - 59) + 0.22 * abs(v[-1] - 67)
+                candidates.append((cost, tuple(v)))
+        _, upper = min(candidates)
+        bass = nearest_pc(ch.bass_pc, 0.40 * bass + 0.60 * 44, 35, 53)
+        allbars.append((ch, bass, upper))
+        previous = upper
+    return allbars
+
 
 # Frequencies for struck modes are ratios to the fundamental. A soft mallet/felt
 # dampens the upper modes first. String partials contain pick-position nulls.
@@ -271,6 +514,8 @@ WIND = {
     "mutedhorn": ([1, 0.48, 0.25, 0.16, 0.10, 0.055], 0.047, 0.0017),
 }
 SAMPLED = {
+    "upright": ("piano", (53, 69), 0.24),
+    "clarinet": ("clarinet", (62, 74), 0.14),
     "flute": ("flute", (60, 72), 0.11),
     "harp": ("harp", (48, 62), 0.36),
     "marimba": ("marimba", (65, 72), 0.28),
@@ -283,7 +528,7 @@ SAMPLED = {
 class Band:
     def __init__(self, id, piece, samples):
         self.id, self.piece = id, piece
-        self.bar = piece.pulses * 60 / piece.pulse
+        self.bar = piece.bar
         self.unit = self.bar / piece.grid
         self.n = round(SR * self.bar * len(piece.form))
         self.mix = np.zeros((self.n, 2), dtype=np.float32)
@@ -310,12 +555,37 @@ class Band:
                 start = np.flatnonzero(np.abs(y) > 0.012)[0]
                 y = y[max(0, start - round(0.003 * SR)) :]
                 y = signal.sosfilt(signal.butter(2, [42, 8500], "bandpass", fs=SR, output="sos"), y)
-                layers.append((root, y.astype(np.float32)))
+                fine = {
+                    "harp": (-0.015, -0.125),
+                    "pizz": (-0.068, 0.075),
+                    "cello": (-0.052, -0.024),
+                }.get(family, (0, 0))
+                layers.append((root + fine[0 if suffix == "low" else 1], y.astype(np.float32)))
             self.samples[family] = layers
 
-    def pitch(self, degree):
-        octave, step = divmod(degree - 1, 7)
-        return self.piece.tonic + self.piece.scale[step] + 12 * octave
+        self.drums = {}
+        for label, hz, life in [
+            ("drum", 3500, 0.33),
+            ("rim", 6500, 0.14),
+            ("conga", 5500, 0.27),
+            ("shaker", 8200, 0.16),
+        ]:
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", message=r"Chunk \(non-data\).*", category=wavfile.WavFileWarning
+                )
+                sample_rate, y = wavfile.read(samples / f"{label}.wav")
+            if sample_rate != SR:
+                raise ValueError(f"Expected 44.1 kHz: {label}")
+            y = y.astype(np.float32)
+            y = y.mean(axis=1) if y.ndim == 2 else y
+            y /= np.max(np.abs(y))
+            first = max(0, np.flatnonzero(np.abs(y) > 0.013)[0] - round(0.001 * SR))
+            y = y[first : first + round(life * SR)]
+            y = signal.sosfilt(signal.butter(2, hz, fs=SR, output="sos"), y)
+            fade = min(round(0.019 * SR), len(y))
+            y[-fade:] *= np.linspace(1, 0, fade) ** 2
+            self.drums[label] = y.astype(np.float32)
 
     def add(self, start, mono, amp, pan):
         at = round(start * SR) % self.n
@@ -332,7 +602,7 @@ class Band:
         rng = self.rng
         # Slight changes in strength and pitch keep repeated plucks and bow strokes alive.
         gain *= rng.uniform(0.93, 1.04)
-        variation = rng.normal(0, 0.017)
+        variation = rng.normal(0, 0.008)
         f = 440 * 2 ** ((note - 69 + variation) / 12)
         if timbre in SAMPLED:
             family, _, release = SAMPLED[timbre]
@@ -344,7 +614,7 @@ class Band:
             k = x.astype(int)
             wave = y[k] + (x - k) * (y[k + 1] - y[k])
             t = np.arange(length) / SR
-            a = 0.004 if family in ("marimba", "harp", "pizz") else 0.020
+            a = 0.0025 if family in ("marimba", "harp", "pizz", "piano") else 0.013
             env = (1 - np.exp(-t / a)) * np.exp(-4.2 * np.maximum(t - gate, 0) / release)
             wave *= env
             if family == "flute":
@@ -412,341 +682,528 @@ class Band:
         wave[-fade:] *= np.linspace(1, 0, fade)
         self.add(at, wave, gain, pan)
 
-    def note(self, b, at, timbre, midi, span, gain, pan=0, volume=1):
-        # Exact phrase/downbeat positions stay fixed; other strokes vary by a few ms.
-        offset = 0 if at == 0 else self.rng.uniform(-0.006, 0.006)
+    def melody_note(self, index, token):
+        match = re.fullmatch(r"([#b]?)(-?\d+)", token)
+        if not match:
+            raise ValueError(f"Bad note in {self.id} bar {index+1}: {token}")
+        acc, number = match.groups()
+        octave, degree = divmod(int(number) - 1, 7)
+        return (
+            self.piece.tonic
+            + 12 * octave
+            + self.piece.scale[degree]
+            + {"#": 1, "b": -1, "": 0}[acc]
+        )
+
+    def play(self, bar, beat, voice, midi, beats, gain, pan=0):
+        sec = 60 / self.piece.bpm
+        offset = 0 if beat == 0 else self.rng.uniform(-0.0034, 0.0034)
         self.hit(
-            b * self.bar + at * self.unit + offset,
-            timbre,
-            midi,
-            span * self.unit,
-            gain * volume,
+            bar * self.bar + beat * sec + offset, voice, midi, max(0.045, beats * sec), gain, pan
+        )
+
+    def drum(self, bar, beat, name, gain, pan=0):
+        y = self.drums[name]
+        at = (bar * self.piece.beats + beat) * 60 / self.piece.bpm
+        self.add(
+            at + (0 if beat == 0 else self.rng.uniform(-0.002, 0.002)),
+            y,
+            gain * self.rng.uniform(0.94, 1.03),
             pan,
         )
 
-    def render(self):
+    def lead(self, i, row):
         p = self.piece
-        bars = [[m.split() for m in row.split("|")] for row in p.melody.strip().splitlines()]
-        bars = [bar for row in bars for bar in row]
-        roots = list(map(int, p.chords.split()))
-        assert len(roots) == len(p.form) and all(len(m) == p.grid for m in bars)
-        for i, letter in enumerate(p.form):
-            row = bars[ord(letter) - ord("A")]
-            root = roots[i]
-            n = p.grid
-            middle = p.middle <= i < p.middle + (8 if self.id == "orchard" else 4)
-            final = i == len(p.form) - 1
-            part = 1.04 if middle else 0.97 if i < 4 else 1.0
-            for t, num in enumerate(row):
-                if num in (".", "-"):
-                    continue
-                dur = 1
-                while t + dur < n and row[t + dur] == "-":
-                    dur += 1
-                self.lead(i, t, int(num), dur, part, middle)
-            self.arrange(i, root, middle, final)
-        # Short unequal early reflections make one shared wooden room. Circular
-        # convolution carries the final instrument tails through the seam.
-        x = self.mix.astype(np.float64)
-
-        def ring_filter(raw, sos):
-            extra = round(0.6 * SR)
-            return signal.sosfilt(sos, np.concatenate((raw[-extra:], raw), axis=0), axis=0)[extra:]
-
-        x = ring_filter(x, signal.butter(2, 40, fs=SR, btype="highpass", output="sos"))
-        room = ring_filter(x, signal.butter(2, 4000, fs=SR, btype="lowpass", output="sos"))
-        for delay, amp, flip in [
-            (0.0187, 0.054, False),
-            (0.033, 0.058, True),
-            (0.056, 0.052, False),
-            (0.077, 0.049, True),
-            (0.112, 0.041, False),
-            (0.167, 0.035, True),
-            (0.229, 0.035, False),
-            (0.313, 0.026, True),
-            (0.409, 0.020, False),
-            (0.548, 0.014, True),
-            (0.721, 0.009, False),
-        ]:
-            x += amp * np.roll(room[:, ::-1] if flip else room, round(delay * SR), axis=0)
-        return (0.79 * x / np.max(np.abs(x))).astype(np.float32)
-
-    def lead(self, i, t, degree, span, vol, middle):
-        id, p = self.id, self.piece
-        voice = p.voice
-        pan = -0.10
-        level = 0.55
-        gate = 0.87
-        if id == "harbor":
-            voice = p.partner if middle else p.voice
-            if i % 4 == 3:
-                voice = "nylon"
-        elif id == "memory":
-            gate = 0.96
-            level = 0.45
-        elif id == "tensor":
-            pan = -0.32 if t < 6 else 0.28
-            level = 0.69
-        elif id == "orchard":
-            voice = p.partner if middle or i % 8 in (2, 3) else p.voice
-            gate = 0.78
-            pan = 0.1 if voice == "oboe" else -0.18
-        elif id == "board":
-            gate = 0.91
-        elif id == "storage":
-            voice = p.partner if i in (9, 11, 13, 15) else p.voice
-            pan = 0.19 if voice == "thumb" else -0.14
-        elif id == "power":
-            voice = p.partner if i in (6, 7, 14, 15) else p.voice
-            gate = 0.95
-        elif id == "thermal":
-            gate = 0.93
-            level = 0.69
-        elif id == "network":
-            voice = p.voice if i % 2 == 0 else p.partner
-            pan = -0.31 if i % 2 == 0 else 0.34
-            gate = 0.84
-        elif id == "prism":
-            gate = 0.96
-            level = 0.46
-        accent = 1.03 if t == 0 else 1 if t in (self.piece.grid // 2, 1) else 0.945
-        self.note(i, t, voice, self.pitch(degree), span * gate, level * vol * accent, pan)
-
-    def arrange(self, i, root, middle, final):
         id = self.id
-        tonic = self.pitch(root)
-        bass = tonic
-        while bass > 48:
-            bass -= 12
+        rival = p.section(i)
+        step = p.beats / p.grid
+        voice = p.voice
+        pan = -0.055
+        responses = {
+            "harbor": (1, 3),
+            "memory": (1,),
+            "tensor": (3,),
+            "orchard": (1, 3),
+            "board": (3,),
+            "storage": (1,),
+            "power": (),
+            "thermal": (),
+            "network": (1,),
+            "prism": (1, 3),
+        }
+        # Timbre follows complete question/answer phrases, leaving a single
+        # voice in the foreground even when the mechanism shifts on rival entry.
+        if i % 4 in responses[id]:
+            voice = p.partner
+        if id == "storage" and voice == "cello" and i % 8 < 4:
+            voice = "nylon"
+        if rival and id == "harbor":
+            voice = "clarinet" if i % 4 != 3 else "nylon"
+        if rival and id == "tensor":
+            voice = "marimba"
+        if rival and id == "memory":
+            voice = "flute" if i % 2 == 0 else "vibes"
+        if rival and id == "network":
+            voice = "upright" if i % 2 == 0 else "nylon"
+        if id == "network":
+            pan = -0.16 if voice == "upright" else 0.18
+        if id == "prism":
+            pan = -0.18 if voice == "harp" else 0.20
+        if id == "tensor":
+            pan = 0.16 if i % 2 else -0.18
+        # Scale by the real instrument's response; plucked sample attacks should
+        # carry as clearly as a sustained reed at a normal listening level.
+        leads = {
+            "nylon": 0.71,
+            "clarinet": 0.77,
+            "flute": 0.81,
+            "vibes": 0.66,
+            "marimba": 0.98,
+            "upright": 0.81,
+            "mandola": 0.78,
+            "oboe": 0.66,
+            "finger": 0.77,
+            "cello": 0.83,
+            "harp": 0.99,
+            "pizz": 0.79,
+        }
+        gate = {
+            "network": 0.68,
+            "tensor": 0.74,
+            "orchard": 0.78,
+            "memory": 0.88,
+            "harbor": 0.84,
+            "board": 0.88,
+            "storage": 0.91,
+            "power": 0.66,
+            "thermal": 0.96,
+            "prism": 0.88,
+        }[id]
+        span_gain = 1.09 if rival else 1.0
+        for j, token in enumerate(row):
+            if token in (".", "-"):
+                continue
+            length = 1
+            while j + length < len(row) and row[j + length] == "-":
+                length += 1
+            beat = j * step
+            note = self.melody_note(i, token)
+            # Compress some short notes into the next accent, let held/cadence
+            # notes breathe. This is distinct from randomizing grid positions.
+            attack = 1.06 if j == 0 else 1.025 if j * 2 == len(row) else 0.90
+            if length >= 2:
+                attack *= 1.055
+            articulation = min(0.98, gate + 0.075) if length >= 2 else gate
+            if j + length == len(row) and i % 4 == 3:
+                articulation *= 0.89
+            level = leads[voice] * span_gain * attack
+            self.play(i, beat, voice, note, length * step * articulation, level, pan)
+            # Soft sympathetic bodies support the synthetic string and tine leads.
+            if voice in ("nylon", "mandola") and (j == 0 or length >= 2):
+                self.play(
+                    i,
+                    beat + 0.008,
+                    "harp" if voice == "nylon" else "upright",
+                    note,
+                    length * step * 0.78,
+                    0.14 if voice == "nylon" else 0.115,
+                    pan + 0.09,
+                )
+            if rival and (j == 0 or length >= 2 and j * 2 >= len(row)):
+                second = {
+                    "harbor": "nylon",
+                    "memory": "harp",
+                    "tensor": "upright",
+                    "orchard": "clarinet",
+                    "board": "tines",
+                    "storage": "upright",
+                    "power": "marimba",
+                    "thermal": "harp",
+                    "network": "marimba",
+                    "prism": "upright",
+                }[id]
+                # The octave bloom is deliberately intermittent. Keep it away
+                # from the inner third of the chord when the line starts low.
+                second_note = note - 12 if note >= 73 else note
+                self.play(i, beat + 0.013, second, second_note, length * step * 0.74, 0.19, 0.23)
 
-        def chord(k):
-            voice = self.pitch(root + (0, 2, 4, 6, 8)[k]) - 12
-            while voice < 46:
-                voice += 12
-            return voice
+    def accompaniment(self, i, song_harmony):
+        p = self.piece
+        id = self.id
+        rival = p.section(i)
+        final = i == len(p.form) - 1
+        ch, bass, upper = song_harmony[i]
+        nextch, nextbass, _ = song_harmony[(i + 1) % len(song_harmony)]
+        part = 1.06 if rival else 0.87 if i % 8 == 7 else 0.94
+        beats = p.beats
 
-        def one(t, instr, k, span, gain, pan):
-            self.note(i, t, instr, chord(k), span, gain, pan)
-
-        def strum(t, instr, ks, length, vol, pan, gap=0.025):
-            for j, k in enumerate(ks):
-                one(
-                    t + j * gap / self.unit, instr, k, length, vol * (1 - j * 0.06), pan + 0.035 * j
+        def low(t, which=0, length=0.76, vol=0.45):
+            if which == 0:
+                note = bass
+            else:
+                note = nearest_pc(ch.tones[which], bass + 4, 36, 55)
+            if final and t > beats * 0.5:
+                return
+            self.play(
+                i,
+                t,
+                "pizz" if id not in ("board", "power", "storage") else "bass",
+                note,
+                length,
+                vol * part,
+                -0.09,
+            )
+            if t == 0 and (id in ("board", "power") or rival):
+                self.play(
+                    i,
+                    t,
+                    "bass" if id not in ("board", "power") else "pizz",
+                    note,
+                    min(length, 0.52),
+                    0.135,
+                    -0.02,
                 )
 
-        def low(t, k, length, gain=0.29, kind="bass"):
-            note = bass + k
-            self.note(i, t, kind, note, length, gain, -0.07)
+        def chord(t, instr, d=0.46, vol=0.16, subset=(0, 1, 2)):
+            if final and t >= beats * 0.75:
+                return
+            for j, index in enumerate(subset):
+                self.play(
+                    i,
+                    t + 0.023 * j,
+                    instr,
+                    upper[index],
+                    d - 0.013 * j,
+                    vol * part * (1 - 0.05 * j),
+                    0.20 + j * 0.036,
+                )
 
-        def pedal(t, span=0.75):
-            self.note(i, t, "wood", 47 + (i % 2) * 4, span, 0.055, 0.30)
+        def arp(t, k, d=0.49, vol=0.25, voice="harp", shift=0):
+            if final and t >= beats * 0.74:
+                return
+            self.play(i, t, voice, upper[k] + shift, d, vol * part, 0.28 if k == 2 else 0.18)
 
-        def echo(t, k, level=0.13):
-            one(t, "bell", k, 0.80, level, 0.32)
+        def brush(t, name, vol, pan=0):
+            if not final or t < beats * 0.50:
+                self.drum(i, t, name, vol * part, pan)
 
         if id == "harbor":
-            low(0, 0, 2.2, 0.33, "pizz")
-            if not final:
-                low(3, 7, 1.55, 0.21, "pizz")
-            for t, k in [(1, 1), (2, 2), (4, 1), (5, 2)]:
-                if not final or t < 4:
-                    one(t, "nylon", k, 0.85, 0.18, 0.30)
-            if middle:
-                strum(3, "nylon", [1, 2], 1.75, 0.095, -0.25)
-            if i % 4 == 3 and not final:
-                echo(4, 2, 0.11)
-                echo(5, 4, 0.08)
+            low(0, length=1.15)
+            low(2, 2, 0.70, 0.35)
+            chord(0.5, "finger", 0.57, 0.17)
+            chord(1.65, "finger", 0.40, 0.13, (1, 2))
+            chord(2.52, "finger", 0.56, 0.16)
             if i % 2 == 0:
-                pedal(3)
+                chord(3.5, "finger", 0.34, 0.13, (1, 2))
+            brush(0, "drum", 0.24)
+            brush(1, "rim", 0.13, 0.21)
+            brush(3, "rim", 0.15, 0.19)
+            for k in (0.52, 1.52, 2.52, 3.52):
+                brush(k, "shaker", 0.057, 0.34)
+            if rival:
+                brush(2.75, "conga", 0.16, -0.24)
+                brush(3.5, "conga", 0.12, -0.17)
         elif id == "memory":
-            low(0, 0, 3.6, 0.32, "cello")
-            if not final and i % 2 == 1:
-                low(4, 7, 1.3, 0.20, "cello")
-            one(2, "harp", 1, 1.95, 0.24, 0.29)
-            if not final:
-                one(4, "harp", 2, 1.5, 0.20, 0.32)
+            low(0, length=1.32, vol=0.43)
+            chord(1, "harp", 0.60, 0.25)
+            chord(2, "harp", 0.55, 0.20, (1, 2))
             if i % 2 == 0:
-                self.note(i, 5, "glass", self.pitch(5) + 12, 1, 0.058, 0.37)
-            if middle:
-                one(3, "viola", 2, 2.6, 0.14, -0.25)
+                arp(2.5, 2, 0.32, 0.14, "vibes", 12)
+            brush(0, "drum", 0.16)
+            brush(1.5, "shaker", 0.063, 0.27)
+            brush(2.5, "shaker", 0.060, 0.25)
+            if rival:
+                low(2, 2, 0.61, 0.32)
+                brush(2, "rim", 0.115, 0.19)
         elif id == "tensor":
-            low(0, 0, 2.55, 0.34, "pizz")
-            if not final:
-                low(6, 7, 2.60, 0.26, "pizz")
-            for t, k in [(1, 0), (4, 1), (7, 1), (9, 2)]:
-                if not final or t < 6:
-                    one(t, "finger", k, 0.84, 0.19, 0.34 if t < 5 else -0.28)
-            if i % 2 == 0:
-                pedal(6)
-            if middle:
-                one(2, "marimba", 1, 2.2, 0.19, 0.42)
-                one(8, "marimba", 2, 1.6, 0.17, -0.41)
+            low(0, length=0.74)
+            low(1.52, 2, 0.68, 0.35)
+            low(3, 0, 0.59, 0.30)
+            for t, k in ((0.50, 0), (1.5, 1), (2.5, 2), (3.52, 1)):
+                arp(t, k, 0.40, 0.22, "finger")
+            brush(0, "drum", 0.24)
+            brush(2, "drum", 0.17)
+            for t, v in ((0.75, 0.14), (1.5, 0.21), (2.75, 0.135), (3.5, 0.19)):
+                brush(t, "conga", v, -0.23)
+            if rival:
+                brush(1, "rim", 0.18, 0.27)
+                brush(3, "rim", 0.19, 0.24)
+                chord(2, "upright", 0.46, 0.15, (0, 1))
         elif id == "orchard":
-            low(0, 0, 1.52, 0.27, "pizz")
+            low(0, length=0.70, vol=0.42)
+            chord(1, "finger", 0.53, 0.20)
+            brush(0, "drum", 0.15)
+            brush(1, "rim", 0.13, 0.23)
             if i % 2 == 0:
-                one(2, "mandola", 1, 1.25, 0.21, 0.27)
-            elif not final:
-                strum(2, "mandola", [1, 2], 1.55, 0.115, 0.28)
-            if not final:
-                self.note(i, 1, "wood", 77, 0.4, 0.047, -0.38)
-                self.note(i, 3, "wood", 71, 0.4, 0.041, 0.37)
-            if middle and i % 2 == 0:
-                one(3, "mandola", 2, 0.78, 0.18, -0.38)
+                brush(1.5, "shaker", 0.078, -0.22)
+            if rival:
+                arp(0.52, 1, 0.33, 0.19, "marimba")
+                arp(1.52, 2, 0.35, 0.19, "marimba")
+                brush(0.75, "conga", 0.14, -0.2)
         elif id == "board":
-            low(0, 0, 2.6, 0.31)
-            if not final:
-                low(4.6, 7, 1.9, 0.23)
-            for t, ks in [(1.2, [0, 1]), (3.4, [1, 2]), (6.1, [0, 2])]:
-                if not final or t < 4:
-                    strum(t, "finger", ks, 1.45, 0.135, 0.25, gap=0.032)
-            if middle:
-                one(2, "tines", 3, 2.5, 0.15, 0.40)
-            if i % 2 == 1 and not final:
-                pedal(4)
+            low(0, length=1.34, vol=0.46)
+            low(2.47, 2, 0.73, 0.38)
+            chord(0.52, "finger", 0.72, 0.15)
+            chord(2.0, "tines", 0.82, 0.15)
+            chord(3.50, "finger", 0.38, 0.14)
+            brush(0, "drum", 0.235)
+            brush(1.035, "rim", 0.165, 0.16)
+            brush(3.035, "rim", 0.17, 0.14)
+            if rival:
+                brush(2.56, "drum", 0.17)
+                chord(1.52, "upright", 0.40, 0.125, (1, 2))
         elif id == "storage":
-            low(0, 0, 2.9, 0.31)
-            if not final:
-                low(3, 7, 2.0, 0.20)
-            for t, k in [(0, 0), (2, 1), (3, 2), (5, 1)]:
-                if not final or t < 4:
-                    one(t, "thumb", k, 0.90, 0.17, 0.32)
-            if i % 4 == 3 and not final:
-                one(5, "felt", 2, 1.2, 0.18, -0.38)
-            if middle:
-                strum(3, "harp", [0, 1, 2], 1.8, 0.087, -0.17)
+            low(0, length=1.32, vol=0.43)
+            chord(1, "upright", 0.66, 0.17)
+            chord(2, "nylon", 0.52, 0.21)
+            brush(0, "drum", 0.17)
+            brush(1, "shaker", 0.061, 0.27)
+            brush(2.5, "shaker", 0.067, 0.23)
+            if rival:
+                low(2, 2, 0.61, 0.34)
+                brush(2, "rim", 0.12, 0.22)
         elif id == "power":
-            low(0, 0, 3.8, 0.30, "cello")
-            if not final and i % 2 == 0:
-                low(4, 7, 1.4, 0.17, "cello")
-            strum(2, "nylon", [1, 2], 1.8, 0.155, 0.28)
-            if not final:
-                strum(4, "nylon", [0, 1], 1.45, 0.124, 0.28)
-            if middle:
-                one(0.07, "cello", 1, 4.25, 0.19, -0.30)
-            if i in (3, 11, 15):
-                one(5, "harp", 2, 1.2, 0.18, 0.38)
+            for t, k, length, v in ((0, 0, 1.04, 0.49), (1.5, 2, 0.75, 0.38), (3, 0, 0.62, 0.41)):
+                low(t, k, length, v)
+            for t in (0.05, 1.55, 3.05):
+                chord(t, "finger", 0.37, 0.14, (0, 1))
+            brush(0, "drum", 0.28)
+            brush(2, "drum", 0.18)
+            brush(1.5, "conga", 0.21, -0.24)
+            brush(3, "conga", 0.23, -0.20)
+            brush(1, "rim", 0.11, 0.26)
+            if rival:
+                brush(3, "rim", 0.18, 0.25)
+                arp(2.5, 2, 0.38, 0.19, "upright")
         elif id == "thermal":
-            low(0, 0, 4.2, 0.22, "cello")
-            if i % 2 == 1 and not final:
-                low(5, 7, 1.8, 0.16, "pizz")
-            for t, k in [(0, 0), (1.45, 1), (2.85, 2), (4.7, 1), (6.35, 2)]:
-                if not final or t < 5:
-                    one(t, "harp", k, 1.42, 0.29 if k != 2 else 0.24, 0.28)
-            if middle:
-                one(3, "viola", 1, 3.4, 0.13, -0.33)
+            low(0, length=1.12, vol=0.37)
+            for t, k in ((0, 0), (1 / 3, 1), (2 / 3, 2), (1, 1), (1 + 2 / 3, 2)):
+                arp(t, k, 0.47, 0.25 if k != 2 else 0.22)
+            brush(0, "drum", 0.16)
+            brush(1, "shaker", 0.067, 0.21)
+            if rival:
+                low(1, 2, 0.65, 0.29)
+                brush(1, "conga", 0.18, -0.22)
+                brush(1 + 2 / 3, "shaker", 0.092, 0.21)
         elif id == "network":
-            low(0, 0, 1.8, 0.30, "pizz")
-            if not final:
-                low(4, 7, 2.45, 0.22, "pizz")
-            one(2, "nylon", 1, 1.78, 0.20, 0.11)
-            if not final:
-                one(4.2, "nylon", 2, 2.18, 0.19, -0.14)
-            if i % 4 == 3 and not final:
-                one(5, "thumb", 3, 0.85, 0.14, -0.33)
-                one(6, "thumb", 2, 0.72, 0.12, 0.41)
-            if middle and i % 2 == 0:
-                one(3, "thumb", 1, 1.2, 0.17, 0.34)
-        elif id == "prism":
-            low(0, 0, 5.2, 0.25, "cello")
-            if not final:
-                low(6, 7, 2.1, 0.16, "cello")
-            for t, ks in [(0, [0]), (3, [1, 2]), (6, [0, 1])]:
-                if not final or t < 6:
-                    strum(t, "felt", ks, 2.8, 0.22, 0.31, 0.043)
-            if middle or i in (5, 6, 13, 14):
-                one(1, "viola", 1, 5.25, 0.21, -0.32)
-            if i % 4 == 2:
-                for t, k in [(6, 0), (7, 1), (8, 2)]:
-                    one(t, "glass", k, 1.3, 0.078, 0.42)
+            low(0, length=0.7)
+            low(2, 2, 0.62, 0.39)
+            chord(0.5, "finger", 0.32, 0.17, (1, 2))
+            chord(1.5, "finger", 0.27, 0.17)
+            chord(2.5, "finger", 0.33, 0.175, (1, 2))
+            chord(3.5, "finger", 0.25, 0.14)
+            brush(0, "drum", 0.21)
+            brush(2, "drum", 0.17)
+            brush(1, "rim", 0.14, -0.18)
+            brush(3, "rim", 0.16, -0.18)
+            if rival:
+                brush(2.75, "conga", 0.19, 0.26)
+                arp(3, 2, 0.4, 0.195, "marimba")
+        else:
+            low(0, length=1.04, vol=0.42)
+            chord(1, "upright", 0.59, 0.17)
+            chord(2, "upright", 0.60, 0.16, (0, 2))
+            brush(0, "drum", 0.17)
+            brush(2, "shaker", 0.077, -0.23)
+            if rival:
+                low(2, 2, 0.69, 0.31)
+                brush(1.5, "conga", 0.12, -0.19)
+                brush(2.5, "rim", 0.12, 0.24)
+        # An occasional diatonic walking note connects the current bass to the
+        # next chord's real inversion. It always resolves immediately on beat 1.
+        if i % 4 == 3 and not final and id not in ("thermal", "prism", "memory"):
+            options = [
+                n
+                for n in range(nextbass - 2, nextbass + 3)
+                if n != nextbass and (n - p.tonic) % 12 in p.scale
+            ]
+            approach = min(options, key=lambda n: abs(n - bass) + 0.25 * abs(n - nextbass))
+            self.play(i, beats - 0.49, "pizz", approach, 0.34, 0.23, -0.08)
+        # The countervoice supplies literal contrary motion against the lead.
+        # Its two long chord tones leave the gaps between the hook notes clear.
+        if rival and i % 2 == 0:
+            part_voice = {
+                "harbor": "cello",
+                "memory": "clarinet",
+                "tensor": "pizz",
+                "orchard": "clarinet",
+                "board": "cello",
+                "storage": "cello",
+                "power": "pizz",
+                "thermal": "cello",
+                "network": "clarinet",
+                "prism": "cello",
+            }[id]
+            self.play(i, 0.12, part_voice, upper[1], beats * 0.34, 0.16, -0.33)
+            self.play(i, beats * 0.52, part_voice, upper[0], beats * 0.37, 0.17, -0.31)
+        if final:
+            # A quiet complete tonic voicing decays in time before the next downbeat.
+            chord(
+                0.025,
+                "harp" if id in ("thermal", "memory", "prism") else "upright",
+                max(0.72, beats * 0.54),
+                0.155,
+            )
+
+    def render(self):
+        sheet = harmony(self.piece)
+        for bar, letter in enumerate(self.piece.form):
+            self.lead(bar, self.piece.melody[letter])
+            self.accompaniment(bar, sheet)
+        x = self.mix.astype(np.float64)
+
+        def filter_ring(data, sos):
+            extra = round(0.65 * SR)
+            return signal.sosfilt(sos, np.concatenate([data[-extra:], data]), axis=0)[extra:]
+
+        x = filter_ring(x, signal.butter(2, 38, fs=SR, btype="highpass", output="sos"))
+        room = filter_ring(x, signal.butter(2, 3600, fs=SR, btype="lowpass", output="sos"))
+        for lag, vol in [
+            (0.022, 0.060),
+            (0.041, 0.052),
+            (0.075, 0.050),
+            (0.115, 0.040),
+            (0.179, 0.033),
+            (0.247, 0.023),
+            (0.358, 0.019),
+            (0.513, 0.013),
+        ]:
+            x += vol * np.roll(
+                room[:, ::-1] if int(lag * 1000) % 2 else room, round(lag * SR), axis=0
+            )
+        return (0.78 * x / np.max(np.abs(x))).astype(np.float32)
+
+
+def cue_sheet(ids):
+    rows = {}
+    for id in ids:
+        p = PIECES[id]
+        row = {
+            "title": p.title,
+            "key": p.tonic,
+            "mode": p.mode,
+            "bpm": p.bpm,
+            "beatsPerBar": p.beats,
+            "subdivisions": p.grid,
+            "bars": len(p.form),
+            "rivalBar": p.middle,
+            "sampleRate": SR,
+            "rivalSample": round(p.middle * p.bar * SR),
+            "loopSamples": round(len(p.form) * p.bar * SR),
+        }
+        row["rivalSeconds"] = row["rivalSample"] / SR
+        row["duration"] = row["loopSamples"] / SR
+        rows[id] = row
+    return rows
 
 
 def render_job(job):
-    id, samples, directory, keep_wave = job
-    piece = PIECES[id]
-    band = Band(id, piece, samples)
+    id, samples, outdir, keep = job
+    p = PIECES[id]
+    band = Band(id, p, samples)
     mix = band.render()
-    wav = directory / f"score-{id}.wav"
+    wav = outdir / f"score-{id}.wav"
     wavfile.write(wav, SR, mix)
-    common = ["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-y", "-i", str(wav)]
-    proc = subprocess.run(
-        common + ["-af", "loudnorm=I=-20:TP=-3:LRA=10:print_format=json", "-f", "null", "-"],
-        capture_output=True,
+
+    def meter(path):
+        result = subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-nostdin",
+                "-nostats",
+                "-i",
+                str(path),
+                "-af",
+                "loudnorm=I=-19:TP=-3:LRA=10:print_format=json",
+                "-f",
+                "null",
+                "-",
+            ],
+            capture_output=True,
+            check=True,
+        )
+        return json.loads("{" + result.stderr.decode().rsplit("{", 1)[-1].split("}")[0] + "}")
+
+    measurement = meter(wav)
+    gain = min(-19.0 - float(measurement["input_i"]), -3.5 - float(measurement["input_tp"]))
+    mix *= 10 ** (gain / 20)
+    # The new ensemble enters together at the rival downbeat. An additional
+    # small written crescendo makes that arrival legible on a phone speaker.
+    begin = round(p.middle * p.bar * SR)
+    end = round(p.rival_end * p.bar * SR)
+    bars = np.arange(end - begin) / (SR * p.bar)
+    rise = np.minimum(1.0, bars / 0.09)
+    release = np.minimum(1.0, (p.rival_end - p.middle - bars) / 0.32)
+    emphasis = 1.35 if id in ("harbor", "memory", "prism") else 0.78
+    mix[begin:end] *= np.power(10.0, emphasis * np.minimum(rise, release) / 20)[:, None]
+    # A ringing harp/cello can cross the last downbeat away from zero. Center
+    # that fraction of a cycle smoothly to keep AAC encoder priming inaudible.
+    if max(np.max(np.abs(mix[0])), np.max(np.abs(mix[-1]))) > 0.008:
+        length = round(0.0045 * SR)
+        edge = (0.5 + 0.5 * np.cos(np.linspace(0, math.pi, length)))[:, None]
+        mix[:length] -= edge * mix[0].copy()
+        mix[-length:] -= edge[::-1] * mix[-1].copy()
+    wavfile.write(wav, SR, mix)
+    out = outdir / f"score-{id}.m4a"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "-y",
+            "-i",
+            str(wav),
+            "-map",
+            "0:a:0",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "112k",
+            "-ar",
+            str(SR),
+            "-movie_timescale",
+            str(SR),
+            "-movflags",
+            "+faststart",
+            "-metadata",
+            f"title={p.title}",
+            "-metadata",
+            "album=Lost Byte — Inside the Computer",
+            "-metadata",
+            "comment=Original chapter composition, recorded and modeled instruments. VSCO 2 Community Edition acoustic samples, CC0 1.0.",
+            str(out),
+        ],
         check=True,
     )
-    summary = json.loads("{" + proc.stderr.decode().rsplit("{", 1)[-1].split("}")[0] + "}")
-    # Static gain preserves each performance's attacks, rests and phrase shape.
-    gain = min(-20.0 - float(summary["input_i"]), -3.4 - float(summary["input_tp"]))
-    out = directory / f"score-{id}.m4a"
-    cmd = [
-        "ffmpeg",
-        "-nostdin",
-        "-loglevel",
-        "error",
-        "-y",
-        "-i",
-        str(wav),
-        "-map",
-        "0:a:0",
-        "-af",
-        f"volume={gain:.4f}dB",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "104k",
-        "-ar",
-        str(SR),
-        "-movie_timescale",
-        str(SR),
-        "-movflags",
-        "+faststart",
-        "-metadata",
-        f"title={piece.title}",
-        "-metadata",
-        "album=Lost Byte — Inside the Computer",
-        "-metadata",
-        f"comment=Original {id} chapter music; modeled instruments and, where scored, VSCO 2 Community Edition samples (CC0 1.0).",
-        str(out),
-    ]
-    subprocess.run(cmd, check=True)
-    diff = np.abs(np.diff(mix, axis=0))
-    wrap = np.abs(mix[0] - mix[-1])
-    if not keep_wave:
+    if not keep:
         wav.unlink()
-    result = {
-        "id": id,
-        "title": piece.title,
-        "duration": band.n / SR,
-        "middle": band.bar * piece.middle,
-        "gain_dB": round(gain, 3),
-        "original_lufs": float(summary["input_i"]),
-        "original_true_peak": float(summary["input_tp"]),
-        "seam_delta_PCM": float(wrap.max()),
-        "interior_delta99_PCM": float(np.quantile(diff, 0.99)),
-        "bytes": out.stat().st_size,
-    }
-    print(json.dumps(result), flush=True)
-    return result
+    print(f"{id:8} {band.n/SR:7.3f}s  rival {p.middle*p.bar:6.3f}s  {p.title}", flush=True)
+    return id
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, help="directory for finished AAC tracks")
+    parser.add_argument("directory", type=Path, nargs="?", help="directory for finished AAC tracks")
     parser.add_argument("chapters", nargs="*", help="optional subset, e.g. harbor memory")
-    parser.add_argument(
-        "--samples",
-        type=Path,
-        required=True,
-        help="directory prepared by fetch-score-samples.py (flute, harp, marimba, bowed and pizzicato cello)",
-    )
+    parser.add_argument("--cues", type=Path, help="write authoritative chapter metadata to JSON")
+    parser.add_argument("--samples", type=Path, help="directory prepared by fetch-score-samples.py")
     parser.add_argument("--jobs", type=int, default=2)
-    parser.add_argument("--keep-wave", action="store_true", help="also keep unmastered float PCM")
+    parser.add_argument("--keep-wave", action="store_true", help="retain the mastered PCM WAVs")
     args = parser.parse_args()
-    if not shutil.which("ffmpeg"):
-        parser.error("FFmpeg is required")
     ids = args.chapters or list(PIECES)
     for id in ids:
         if id not in PIECES:
             parser.error(f"Unknown chapter {id}")
+    if args.cues:
+        args.cues.write_text(json.dumps(cue_sheet(ids), indent=2) + "\n")
+    if args.directory is None:
+        if args.cues:
+            return
+        parser.error("pass an output directory or --cues <file>")
+    if not args.samples or not shutil.which("ffmpeg"):
+        parser.error("rendering requires --samples and FFmpeg")
     args.directory.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         list(
