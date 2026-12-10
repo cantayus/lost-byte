@@ -482,7 +482,7 @@
     const previous=document.activeElement?.closest('[data-hw-action]')?.dataset.hwAction;
     const noteOpen=!!dialog.querySelector('details[open]');
     const title=index===3?ch.rival+' inspection':ch.stations[index];
-    const [accent,paths]=glyphs[id],operator=s.detail.playerNumber || (Number.isInteger(s.detail.player)?s.detail.player+1:null);
+    const [accent,paths]=glyphs[id],operator=window.Harbor?.getState().coop ? (s.detail.player ?? 0)+1 : null;
     dialog.style.setProperty('--hw-accent',accent);
     const progress=index===3?'Test '+(step+1)+' / '+tasks.length:'Station '+(index+1)+' / 3';
     const header='<header class="hw-head"><div class="hw-glyph"><svg viewBox="0 0 64 50" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">'+paths+'</svg></div><div><p class="hw-kicker">'+esc(ch.system)+' <span>·</span> '+progress+(operator?' <span>·</span> P'+esc(operator):'')+'</p><h2 id="hw-title">'+esc(title)+'</h2></div><button type="button" data-hw-action="cancel" class="hw-x" aria-label="Close console">×</button></header>';
@@ -492,7 +492,7 @@
       '<div class="hw-instrument">'+model.art+'</div><div class="hw-keys">'+model.actions.map(a=>stageButton(a,s.next)).join('')+'</div>'+
       (model.test?'<button type="button" class="hw-commit" data-hw-action="test"'+(s.next==='test'?' data-bench-next aria-describedby="hw-feedback"':'')+'>'+esc(model.test)+' <span aria-hidden="true">→</span></button>':'')+
       '<p role="status" aria-atomic="true" id="hw-feedback" class="hw-feedback" data-kind="'+s.kind+'">'+
-      (s.kind==='passed'?'<strong class="hw-verified">Step verified</strong>':'')+esc(s.feedback)+'</p>'+
+      esc(s.feedback)+'</p>'+
       '<details class="hw-note"'+(noteOpen?' open':'')+'><summary>How it works</summary><p>'+esc(task.note)+'</p></details></main>';
     dialog.innerHTML=header+body;
     if(s.done)window.ByteRecall?.inline(dialog.querySelector('.hw-pass'),window.Harbor?.getState(),
@@ -529,7 +529,7 @@
       if(s.step+1<s.tasks.length){s.step++;s.feedback=answer.message||'Check passed.';}
       else s.done=true;
     }
-    if(s.done && s.index===3 && s.detail.quickInspection){
+    if(s.done && (s.detail.quickInspection || (s.index<3 && s.detail.onCourse))){
       end(true);
       return;
     }

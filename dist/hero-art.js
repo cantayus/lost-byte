@@ -515,7 +515,7 @@
     g.translate(x, y);
     g.rotate(-0.22);
     if (blink < 0.19 || (face.hello > 0.35 && (nova ? x > 320 : x < 320))) {
-      path(g, 'M-14 3 Q-4 -2 3 -1 Q9 -1 14 1', null, '#e7edcc', 3.1);
+      path(g, 'M-15 4 Q-4 -6 4 -4 Q10 -3 15 1', null, '#f8f1cb', 3.7);
       g.restore();
       return;
     }
@@ -662,8 +662,8 @@
       g.stroke();
     }
     g.restore();
-    rosyCheek(g, 289, 186, -0.18);
-    rosyCheek(g, 365, 166, -0.3);
+    rosyCheek(g, 289, 186 - 2.1 * face.pleased, -0.18);
+    rosyCheek(g, 365, 166 - 2.1 * face.pleased, -0.3);
     if (!nova) {
       for (const [x, y] of [[285, 185], [291, 188], [364, 170], [370, 166]]) {
         g.fillStyle = '#e9bc96';
@@ -691,16 +691,26 @@
         oval(g, 329, 189, 5.6, 7.5, '#efdfb8');
         oval(g, 329, 190, 2.9, 4.0, '#597267');
       }
+    } else if (face.pleased > 0.32) {
+      if (nova) {
+        // A wide, raised-corner grin and a little warm reflection on its lower edge.
+        path(g, 'M311 185Q325 191 342 176Q341 191 331 198Q318 204 311 185Z', '#fff1ca');
+        path(g, 'M319 196Q325 189 335 188Q330 197 324 198Z', '#e5a289');
+      } else {
+        path(g, 'M312 186Q325 194 340 179Q338 191 330 195Q319 200 312 186Z', '#f6edc7');
+        path(g, 'M338 179Q343 177 346 179', null, '#eabe94', 2.9);
+      }
     } else if (face.lift > 0.4 || face.spring > 0.4 || face.hello > 0.35) {
       path(g, 'M316 186 Q327 190 338 180 Q337 194 328 196 Q321 196 316 186Z', '#eff0cc');
       path(g, 'M323 193Q329 188 335 188', null, '#e8ae91', 2.6);
     } else {
       path(
         g,
-        face.brake > 0.55 ? 'M322 188 Q326 184 329 186 Q332 188 336 184' : 'M316 187Q326 198 337 180',
+        face.brake > 0.55 ? 'M322 188 Q326 184 329 186 Q332 188 336 184'
+          : nova ? 'M313 186Q325 202 340 179' : 'M314 187Q328 199 340 179Q342 177 344 178',
         null,
         '#e3edca',
-        3.1,
+        3.9,
       );
     }
     mascotFrames(g, nova, eyewear);
@@ -835,6 +845,20 @@
     path(g, 'M-2 -5H3L0 -1H4L-4 6 -1 1H-5Z', paper);
     g.restore();
   }
+  const landingFaces = new WeakMap();
+  function landingSmile(o, impact) {
+    if (!o.landingKey) return impact;
+    const now = o.time || 0;
+    let last = landingFaces.get(o.landingKey);
+    if (impact > 0.25 && (!last || now < last.at || now - last.at > 0.2)) {
+      last = { at: now };
+      landingFaces.set(o.landingKey, last);
+    }
+    if (!last || o.pose === 'jump') return 0;
+    const age = now - last.at;
+    if (age < 0 || age > 0.64) return 0;
+    return o.reducedMotion ? 0.75 : ease(age / 0.075) * ease((0.64 - age) / 0.24);
+  }
   function figure(g, o, portrait = false) {
     const appearance = o.appearance || {};
     const animation = o.reducedMotion ? 0 : 1;
@@ -844,6 +868,7 @@
       jump = o.pose === 'jump',
       vy = o.vy || 0;
     const impact = jump ? 0 : unit(o.impact || 0);
+    const welcomed = portrait ? (nova ? 0.9 : 0.62) : landingSmile(o, impact);
     const forward = (o.speed || 0) * (o.facing || 1);
     const speed = unit(Math.abs(forward) / 326);
     const turbo = o.turbo ? 1 : 0;
@@ -1028,6 +1053,12 @@
       frontElbow = blendPoint(frontElbow, nova ? [53, 57] : [52, 41], hello);
       frontHand = blendPoint(frontHand, nova ? [58 + wave, 26] : [47, 6], hello);
     }
+    const settle = !portrait && !run && !jump && !hello && animation ? welcomed : 0;
+    if (settle) {
+      // Nova opens a palm beside the scarf. Finn touches the rim of his frames.
+      frontElbow = blendPoint(frontElbow, nova ? [49, 74] : [53, 50], settle);
+      frontHand = blendPoint(frontHand, nova ? [52, 49] : [39, 14], settle);
+    }
     [rearElbow, rearHand] = placeArm(rearShoulder, rearElbow, rearHand, false);
     [frontElbow, frontHand] = placeArm(frontShoulder, frontElbow, frontHand, true);
     const restingHand = !jump && !run && brake < 0.2 && impact < 0.2 ? 'rest' : 'curl';
@@ -1057,7 +1088,7 @@
         g,
         animation * (run ? cycle * 0.48 + brake * 0.48 : jump ? inAir(-0.46, 0.2, 0.35) : Math.sin(time * 2.3) * 0.04),
       );
-    const armInFront = portrait || o.pose === 'inspect' || nudge > 0.4 || jump || hello > 0.02 || brake > 0.3;
+    const armInFront = portrait || o.pose === 'inspect' || nudge > 0.4 || jump || hello > 0.02 || brake > 0.3 || settle > 0.12;
     if (!armInFront)
       arm(g, p, frontShoulder, frontElbow, frontHand, true, o.hero, appearance.jacket, restingHand);
     g.save();
@@ -1068,7 +1099,7 @@
       : -drivingLean * 0.58 + brake * 0.18 + impact * 0.09 + (run ? bounce * (nova ? 0.037 : 0.023) - nudge * 0.09 : 0);
     // Finn dips the brim into reach before the index finger tips it.
     if (!nova && hello) g.translate(0, hello * 8.5);
-    g.rotate(portrait ? (nova ? -0.045 : 0.03) : nod * (animation ? 1 : 0.6) + hello * (nova ? -0.1 : 0.19));
+    g.rotate(portrait ? (nova ? -0.08 : 0.045) : nod * (animation ? 1 : 0.6) + hello * (nova ? -0.1 : 0.19) + settle * (nova ? -0.045 : 0.08));
     const blinkClock = (time + (nova ? 1.7 : 3.2)) % 8.1;
     function opening(lag) {
       if (portrait || o.reducedMotion) return 1;
@@ -1081,7 +1112,7 @@
     const blink = [opening(0), opening(0.027)];
     const inspect = o.pose === 'inspect' || nudge > 0.6;
     const face = {
-      airborne: jump, lift, float, impact, spring, hello, brake,
+      airborne: jump, lift, float, impact, spring, hello, brake, pleased: welcomed,
       ahead: hello ? -0.12 : inspect ? -0.36 : jump ? inAir(0.68, 0.20, 0.53) : 0.05 + speed * 0.80 + brake * 0.15,
       lookY: inspect ? 0.72 : jump ? inAir(-0.96, nova ? -0.36 : 0.20, 0.98) : impact * 0.55 - hello * 0.30,
     };
@@ -1100,8 +1131,8 @@
         true,
         o.hero,
         appearance.jacket,
-        (portrait && nova) || (jump && (nova || lift > 0.35 || fall > 0.5)) || (nova && (brake > 0.5 || hello > 0.26))
-          ? 'open' : !nova && hello > 0.35 ? 'tip' : restingHand,
+        (portrait && nova) || (jump && (nova || lift > 0.35 || fall > 0.5)) || (nova && (brake > 0.5 || hello > 0.26 || settle > 0.3))
+          ? 'open' : !nova && (hello > 0.35 || settle > 0.3) ? 'tip' : restingHand,
       );
     if (o.greeting === 'offer') offerCharge(g, frontHand);
     g.restore();

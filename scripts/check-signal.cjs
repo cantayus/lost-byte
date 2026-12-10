@@ -235,7 +235,7 @@ function expectBalance(amount, max) {
   game.start({ save: { ...race, integrity: 2, signalDamage: 0 } });
   tick(15);
   expectBalance(1, 2);
-  assert.match(state().notice, /Last charge.*arm to lift/);
+  assert.match(state().notice, /Last charge\. Wait for the arm\b/);
   game.start({ save: race });
   tick(15);
   assert.equal(state().loss.reason, 'signal');

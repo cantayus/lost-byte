@@ -12,7 +12,7 @@
   const fork=(course,x,y,w,room,device)=>course.ps.push({type:'component',part:'link',shortcut:true,x,y,w,room,device});
   function decorate(id,era,difficulty,course) {
     if(!Object.hasOwn(intro,id))return;
-    if(id==='network')course.objs=course.objs.filter(o=>o.kind!=='etherJack');
+    if(id==='network')course.objs=course.objs.filter(o=>o.kind!=='etherJack' && o.kind!=='etherReceiver');
     for (let room=0; room<4; room++) {
       const platforms=course.ps.filter(q=>q.room===room && !q.shortcut && q.part!=='dock');
       if(platforms.length<3)continue;
@@ -41,7 +41,8 @@
         last.slide=last.bob=0;
         const left={x:preceding.x+preceding.w-48,y:preceding.y};
         const right={x:last.x+last.w*.54,y:last.y};
-        for(const [from,to] of [[left,right],[right,left]])course.objs.push({kind:'etherJack',...from,label:'PACKET LINK',target:to});
+        course.objs.push({kind:'etherJack', ...left, label:'TX', target:right},
+          {kind:'etherReceiver', ...right, label:'RX'});
       }
       if(id==='prism'){
         for(const [index,q] of [a,b,c].entries())q.device={kind:'key',code,index,hint:'Land on three different keys.'};
@@ -63,9 +64,9 @@
     const d=q.device;
     if(d.kind==='seek'){
       const last=switches[d.code];
-      if(last && t < last.at+last.duration+.35)return;
-      switches[d.code]={at:t+.22,back:last?!last.back:false,duration:d.distance/285};
-      return {changed:true,notice:last && !last.back?'Seeking the previous track.':'Seeking the next track.'};
+      if(last && (!last.back || t < last.at+last.duration+.35))return;
+      switches[d.code]={at:t+.22,back:false,duration:d.distance/285};
+      return {changed:true,notice:'Seeking the next track.'};
     }
     if(d.kind==='key'){
       const previous=switches[d.code]||0, mask=previous|(1<<d.index);

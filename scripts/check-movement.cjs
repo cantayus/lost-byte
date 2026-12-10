@@ -446,21 +446,51 @@ test('The same roof, a walk-off, and midair thruster saves keep ordinary control
   assert.equal(events.filter(e=>e.correction).length,1);
   releaseOnly();
 });
-test('A quick countersteer brakes against the deck and produces one scuff', () => {
+test('Brake stops a runner with one scuff and never starts a backward run', () => {
   floor();
   game.action(0,'right',true);tick(30);
   const entry=savedActor().vx,at=actor().x;
   game.action(0,'right',false);game.action(0,'left',true);
   tick();checkNear(savedActor().vx,entry-2480*dt,.02,'opposing traction');
-  until(()=>savedActor().vx<0,30);
-  assert(actor().x-at<24,'bounded stopping distance');
-  tick(10);
+  until(()=>savedActor().vx===0,30);
+  const stopped=actor().x;
+  assert(stopped>at && stopped-at<24,'bounded stopping distance');
+  tick(45);
+  assert.equal(actor().x,stopped,'holding Brake at rest');
   assert.equal(events.filter(e=>e.type==='pivot').length,1);
-  const speed=savedActor().vx;
   jump();tick(4);
+  assert.equal(savedActor().vx,0,'Brake cannot create backward airspeed from rest');
   game.action(0,'left',false);game.action(0,'right',true);tick();
   assert.equal(events.filter(e=>e.type==='pivot').length,1,'no airborne scuff');
-  assert(speed<0);releaseOnly();
+  assert(savedActor().vx>0,'Run accelerates forward after releasing Brake');releaseOnly();
+});
+test('Brake wins across input sources; releasing the last hold resumes only the intended runner', () => {
+  seated('train',40,313,0);
+  game.start({coop:true,save:game.snapshot(),settings:{preset:'Explorer',speed:1}});
+  tick(20);
+  const velocity=i=>game.snapshot().players[i].vx;
+  function pressKey(code,down){
+    const e=new Event(down?'keydown':'keyup',{cancelable:true});
+    Object.assign(e,{code});bus.dispatchEvent(e);
+  }
+  const pad={index:0,axes:[0],buttons:[]};
+  runtime.navigator.getGamepads=()=>[pad];
+  game.action(0,'right',true);
+  pressKey('ArrowRight',true);tick(18);
+  pad.axes[0]=-1;pressKey('KeyA',true);tick(24);
+  assert.equal(velocity(0),0);
+  assert(velocity(1)>300,'Finn still runs with his own controls');
+  pressKey('ArrowRight',false);
+  pad.axes[0]=0;tick(3);
+  assert.equal(velocity(0),0,'keyboard Brake still held after pad centers');
+  pressKey('KeyA',false);tick(6);
+  assert(velocity(0)>0,'held Run resumes on final Brake release');
+  game.action(0,'left',true);
+  game.action(0,'right',false);tick(12);
+  game.action(0,'left',false);tick(12);
+  assert.equal(velocity(0),0,'releasing Run first leaves no latent acceleration');
+  assert.equal(velocity(1),0);
+  delete runtime.navigator.getGamepads;
 });
 test('Opening a pause or loading a save discards the reserved takeoff', () => {
   runToNextDeck();
