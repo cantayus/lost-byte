@@ -1,0 +1,75 @@
+.checkout-dialog { width:min(620px,calc(100vw - 22px)); max-height:94svh; }
+.checkout-dialog .dialog-body { padding:18px clamp(15px,3vw,27px) 21px; }
+.checkout-dialog #dialogContent .checkout h2 { margin:0 32px 8px 0; }
+.checkout { color:#4b382e; }
+.checkout-meta {display:flex;justify-content:space-between;gap:8px;align-items:baseline;
+  border-bottom:1px solid #c3a683;padding:0 0 6px;color:#705745;font:650 14px/1.3 var(--ui);}
+.checkout-meta span:last-child {white-space:nowrap;}
+.checkout-dialog .checkout-goal { font:700 clamp(17px,2.6vw,21px)/1.32 var(--ui);margin:13px 0; }
+.checkout-instrument {color:#5a4234;background:#f9e8cb;border:2px solid var(--instrument-ink);border-radius:9px;overflow:hidden;}
+.checkout-instrument svg {display:block;width:100%;height:auto;font-family:var(--ui);}
+.checkout-dialog .checkout-reading {margin:0;border-top:1px solid #bb9874;padding:8px 12px;color:#523b2e;
+  background:#f4ddba;font:600 clamp(14px,2vw,16px)/1.35 var(--ui);}
+.checkout-controls {display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 2px;}
+.checkout-controls button {flex:1 1 auto;min-height:44px;border:1.5px solid #a17d58;border-radius:8px;
+  padding:7px 12px;background:#fff4dd;color:#533b2f;font:650 15px/1.22 var(--ui);box-shadow:0 2px #c9ab84;cursor:pointer;}
+.checkout-controls button[aria-pressed=true] {border:2px solid #835433;background:#f1d1a1;box-shadow:inset 0 -2px #cba277;}
+.checkout-controls button:disabled {opacity:.55;cursor:default;}
+.checkout-controls button:active:enabled {transform:translateY(1px);box-shadow:inset 0 1px 2px #67452647;}
+.checkout-dialog button:focus-visible {outline:3px solid #375d78;outline-offset:2px;}
+.checkout .checkout-feedback {margin:10px 0 0;padding:8px 12px;border-left:4px solid #4e7c63;background:#e2efdd;
+  color:#294c3f;font:600 15px/1.35 var(--ui);}
+.checkout .checkout-feedback[data-kind=retry] {background:#fff0d6;border-left-color:#a66f37;color:#653f23;}
+.checkout .checkout-feedback:empty,.checkout-controls[hidden] {display:none;}
+.shell-dialog .checkout-passed {padding:9px 13px;background:#e2efdd;border-left:4px solid #4e7c63;color:#294c3f;font-weight:650;}
+.checkout .action-row {margin-top:14px;}
+.checkout .action-btn {min-height:44px;}
+.checkout .action-btn.primary {background:var(--instrument-ink);color:#fff9e6;}
+@media(max-width:420px){
+  dialog.checkout-dialog {width:calc(100vw - 12px);max-width:calc(100vw - 12px);margin-inline:auto;box-sizing:border-box;}
+  .checkout-dialog .dialog-body {padding:12px 8px 15px;}
+  .checkout-meta {font-size:12px;}
+  .checkout-dialog .checkout-goal {margin:9px 0;}
+  .checkout-controls {gap:6px;margin-top:9px;}
+  .checkout-controls button {padding:6px 9px;font-size:14px;}
+}
+
+.checkout-task, #hardwarePanel .hw-task {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.checkout-task .checkout-goal, #hardwarePanel .hw-task .hw-instruction {min-width:0;}
+.checkout .bench-hint, #hardwarePanel .bench-hint {
+  flex:none;min-width:48px;min-height:44px;padding:4px 7px;background:transparent;
+  border:0;color:#304f5e;text-decoration:underline;text-underline-offset:3px;
+  font:700 14px/1.2 var(--ui);cursor:pointer;
+}
+:is(.checkout,#hardwarePanel) button[data-bench-next] {
+  position:relative;border-color:#3c5769;box-shadow:inset 0 0 0 2px #465f70;
+}
+:is(.checkout,#hardwarePanel) button[data-bench-next]::after {
+  content:"";position:absolute;top:-4px;right:5px;width:10px;height:10px;
+  box-sizing:border-box;border:2px solid #314652;background:#f3c77e;transform:rotate(45deg);
+  pointer-events:none;
+}
+.checkout-response[data-kind=hint] .checkout-feedback {
+  background:#e5edf1;border-left-color:#466779;color:#294755;
+}
+.checkout-stamp:not([hidden]), .hw-verified {
+  display:flex;align-items:center;gap:7px;color:#21513f;font:740 14px/1.25 var(--ui);
+}
+.checkout-stamp:not([hidden])::before, .hw-verified::before, .shell-dialog .checkout-passed::before {
+  display:inline-grid;place-items:center;content:"✓";font:800 16px/1 var(--ui);
+  width:23px;height:23px;flex:none;color:#f5fbec;background:#38634e;border-radius:5px;
+}
+.checkout-response:has(.checkout-stamp:not([hidden])) {
+  margin-top:10px;padding:8px 11px;background:#deeddd;border:1px solid #85a48a;border-left:4px solid #38634e;border-radius:5px;
+}
+.checkout-response:has(.checkout-stamp:not([hidden])) .checkout-feedback {margin:4px 0 0;padding:0;border:0;background:none;}
+.shell-dialog .checkout-passed {display:flex;align-items:center;gap:9px;border-radius:5px;}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=reduced]) :is(.checkout-stamp:not([hidden]),.hw-verified,.checkout-passed)::before,
+  html:not([data-motion=reduced]) #hardwarePanel .hw-passmark {animation:bench-confirm .42s ease-out both;}
+}
+@keyframes bench-confirm {
+  0% {transform:scale(.76);box-shadow:0 0 0 0 #bfa274;}
+  42% {transform:scale(1.08);box-shadow:0 0 0 3px #e5cc90;}
+  100% {transform:scale(1);box-shadow:0 0 0 0 transparent;}
+}

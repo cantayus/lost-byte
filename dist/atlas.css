@@ -1,0 +1,310 @@
+/* Hardware specimen folio and the two illustrated crew passes. */
+.chapter-plaque {
+  text-align: left;
+}
+.chapter-plaque:hover {
+  background: #eef2ed;
+}
+.atlas-dialog {
+  width: min(1090px, calc(100vw - 32px));
+  max-height: 94svh;
+  border-radius: 5px;
+}
+.atlas-dialog .dialog-body {
+  padding: 16px 18px 18px;
+}
+.atlas-header {
+  display: flex;
+  align-items: center;
+}
+.atlas-header h2 {
+  margin: 0 44px 12px 0;
+  font-size: clamp(28px, 3vw, 39px);
+}
+.atlas-index {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.atlas-index button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid #9d795e;
+  border-radius: 3px;
+  padding: 6px;
+  background: linear-gradient(#fff0d5, #f2d7ad);
+  box-shadow: inset 0 1px #fff8e8, 0 1px #bb9268;
+  color: var(--system-ink);
+  font: 700 18px/1 var(--display);
+}
+.atlas-index svg {
+  width: 27px;
+  height: 27px;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.atlas-index button[aria-pressed='true'] {
+  background: var(--system-ink);
+  border-color: var(--system-ink);
+  color: #fff5dd;
+  box-shadow: inset 0 1px 2px #4e382740;
+}
+.atlas-image {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+  background: #e6d3b7;
+  border: 1px solid #80624d;
+  border-radius: 3px;
+}
+.atlas-illustration,
+.atlas-illustration > svg,
+.atlas-illustration > img,
+.atlas-pins {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.atlas-illustration > img {
+  object-fit: contain;
+}
+.atlas-pins {
+  pointer-events: none;
+}
+.atlas-pins button,
+.atlas-key {
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 1.5px solid #533e33;
+  border-radius: 50%;
+  background: #fff2d6;
+  color: #533e33;
+  font: 700 15px/1 var(--mono);
+  display: grid;
+  place-items: center;
+}
+.atlas-pins button {
+  pointer-events: auto;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  outline: 2px solid #fff0cc;
+  box-shadow: 0 2px 3px #5039276e;
+}
+.atlas-pins button::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+.atlas-key[aria-pressed='true'],
+.atlas-pins button[aria-pressed='true'] {
+  background: var(--system-ink);
+  color: white;
+}
+.atlas-pins button:focus-visible {
+  outline: 3px solid #315b78;
+}
+.atlas-information {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 17px 4px 0;
+}
+.atlas-edition {
+  color: var(--system-ink);
+  font: 700 11px/1.4 var(--ui);
+  letter-spacing: 0.09em;
+}
+.atlas-information .atlas-name {
+  margin: 4px 0 5px;
+  font: 700 clamp(27px, 3vw, 39px) / 1 var(--display);
+  letter-spacing: -0.016em;
+}
+.atlas-information p {
+  margin: 5px 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.atlas-play {
+  margin-top: 7px;
+  padding: 7px 14px;
+  font-size: 14px;
+}
+.atlas-details {
+  border-left: 1px dashed #c49e75;
+  padding-left: 22px;
+}
+.atlas-inspect {
+  display: flex;
+  gap: 7px;
+}
+.atlas-key {
+  width: 25px;
+  height: 25px;
+  font-size: 13px;
+}
+.part-name {
+  font: 700 20px/1.1 var(--display);
+  margin: 8px 0 4px;
+}
+.hero-dialog {
+  width: min(670px, calc(100vw - 24px));
+}
+.hero-tile {
+  padding: 0 0 12px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.hero-tile canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 400 / 258;
+  image-rendering: auto;
+  margin-bottom: 6px;
+}
+.hero-tile strong {
+  font-size: clamp(23px, 3vw, 30px);
+}
+.hero-tile[aria-pressed='true']::after {
+  display: grid;
+  place-items: center;
+}
+@media (min-height: 1050px) {
+  .poster {
+    min-height: calc(100svh - 160px);
+  }
+  #stage {
+    height: calc(100svh - 272px);
+  }
+}
+@media (min-width: 1801px) {
+  #gameView {
+    max-width: none;
+  }
+  .atlas-dialog {
+    width: min(1400px, calc(100vw - 100px));
+  }
+}
+@media (max-width: 650px) {
+  .atlas-dialog {
+    width: calc(100vw - 12px);
+    max-height: 96svh;
+  }
+  .atlas-dialog .dialog-body {
+    padding: 13px 9px 17px;
+  }
+  .atlas-index {
+    gap: 3px;
+  }
+  .atlas-index button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px 2px;
+    font-size: 15px;
+  }
+  .atlas-index svg {
+    width: 23px;
+    height: 23px;
+  }
+  .atlas-information {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 11px 3px 0;
+  }
+  .atlas-details {
+    border: 0;
+    border-top: 1px dashed #c49e75;
+    padding: 11px 0 0;
+  }
+  .atlas-information p {
+    font-size: 14px;
+  }
+  .atlas-pins button {
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+  }
+}
+.atlas-header {
+  gap: 14px;
+  margin-right: 38px;
+}
+.atlas-header h2 {
+  margin-right: auto;
+}
+.atlas-header [data-magnify] {
+  margin-bottom: 8px;
+  background: #f5dfc0;
+  color: var(--ink);
+  font: 700 14px var(--display);
+  padding: 6px 11px;
+  border: 1px solid #947457;
+  border-radius: 3px;
+}
+.atlas-header [data-magnify][aria-pressed='true'] {
+  background: #79452d;
+  color: #fff2d5;
+}
+.atlas-optics {
+  position: absolute;
+  inset: 0;
+}
+.magnified .atlas-optics {
+  transform: scale(2);
+}
+.magnified .atlas-pins button {
+  transform: translate(-50%, -50%) scale(0.5);
+}
+@media (max-width: 450px) {
+  .atlas-header {
+    gap: 4px;
+  }
+  .atlas-header [data-magnify] {
+    font-size: 13px;
+    padding: 5px;
+  }
+}
+@media (max-width: 369px) {
+  .atlas-index button { padding-inline: 1px; font-size: 13px; }
+  .atlas-index button span { max-width: 100%; overflow-wrap: anywhere; }
+}
+@media (min-width: 1801px) and (min-height: 950px) {
+  .atlas-dialog { width:min(82vw, 3000px, calc((100svh - 250px) * 1.9)); }
+  .atlas-dialog .dialog-body { padding:clamp(18px,1vw,34px); }
+  .atlas-header h2 { font-size:clamp(39px,1.65vw,64px); }
+  .atlas-header [data-magnify], .atlas-key { font-size:clamp(15px,.64vw,24px); }
+  .atlas-index button { font-size:clamp(19px,.85vw,31px); padding:clamp(7px,.36vw,14px); }
+  .atlas-index svg { width:clamp(28px,1.1vw,44px); height:auto; }
+  .atlas-pins button, .atlas-key { width:clamp(29px,1.1vw,43px); height:clamp(29px,1.1vw,43px); }
+  .atlas-information { padding-top:clamp(18px,.85vw,32px); }
+  .atlas-information .atlas-name { font-size:clamp(38px,1.75vw,63px); }
+  .atlas-information p { font-size:clamp(16px,.70vw,25px); max-width:66ch; }
+  .atlas-edition { font-size:clamp(12px,.50vw,18px); }
+  .part-name { font-size:clamp(22px,1vw,36px); }
+  .hero-dialog { width:min(37vw,1240px); }
+  .hero-dialog .hero-tile strong { font-size:clamp(30px,1.25vw,43px); }
+  .hero-dialog .dialog-body p, .hero-dialog .action-btn { font-size:clamp(16px,.67vw,23px); }
+}
+.atlas-doorways { display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0 1px; }
+.atlas-doorways .action-btn {padding:7px 13px;margin:0;font-size:14px;}
+.atlas-doorways .atlas-play {background:#e0bb90;}
+@media(max-width:650px){.atlas-index button{font-size:13px;} .atlas-index{row-gap:4px;}}
+
+/* A short hairline lets the socket and its individual contacts remain visible during inspection. */
+.atlas-pins .detail-pin {margin-top:-22px;}
+.atlas-pins .detail-pin::before {content:"";position:absolute;top:100%;left:50%;height:6px;border-left:2px solid #594d40;box-shadow:1px 0 #fff1d7;pointer-events:none;}
+.magnified .atlas-pins .detail-pin {margin-top:-11px;}
+@media(max-width:650px) {
+  .atlas-pins .detail-pin {margin-top:-17px;}
+  .magnified .atlas-pins .detail-pin {margin-top:-8.5px;}
+}

@@ -1,0 +1,180 @@
+/* The same dressed pair visits each menu. The picture is decorative beside a
+   heading and serves as the wardrobe door on the campus. */
+:root { --courier-picture: none; --menu-picture-width: clamp(96px, 10vw, 134px); }
+.shell-dialog #shellHeading, #archiveHeading, #stationTitle, #chapter-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+:is(#shellHeading,#archiveHeading,#stationTitle,#chapter-panel-title)::after,
+#hardwarePanel .hw-head::after, #peripheralPanel .per-head::after {
+  content: "";
+  display: block;
+  width: var(--menu-picture-width);
+  aspect-ratio: 16 / 9;
+  flex: none;
+  background: var(--courier-picture) center / contain no-repeat;
+  pointer-events: none;
+}
+.shell-dialog .dialog-body #shellHeading { margin-right: 31px; }
+.shell-dialog .home-copy #shellHeading { margin-right: 0; }
+#chapterPanel .ch-heading #chapter-panel-title { max-width: none; margin-right: 6px; }
+.atlas-dialog .atlas-header #shellHeading { flex: 1; margin-right: 0; }
+#hardwarePanel .hw-head, #peripheralPanel .per-head {
+  --menu-picture-width: clamp(95px, 8.5vw, 116px);
+  grid-template-columns: auto minmax(0,1fr) var(--menu-picture-width) auto;
+}
+#hardwarePanel .hw-head::after, #peripheralPanel .per-head::after { grid-column: 3; grid-row: 1; }
+:is(.hw-head,.per-head) > button { grid-column: 4; grid-row: 1; }
+/* Two workshop fixtures frame the top of the campus. */
+body:not(.in-game) .topbar { display: none; }
+#titleView #campusWardrobe {
+  position: absolute;
+  z-index: 4;
+  left: max(clamp(12px, 3vw, 64px), env(safe-area-inset-left));
+  top: max(10px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 12px 0 4px;
+  color: #3a4434;
+  background: linear-gradient(#fdf0ce, #ecd6a8);
+  border: 1.5px solid #786945;
+  border-radius: 13px 8px 8px 13px;
+  box-shadow: inset 0 1px #fff8df, 0 3px #866b4d;
+  font: 700 .94rem/1 var(--ui);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#campusWardrobe canvas { display: block; width: 70px; height: auto; pointer-events: none; }
+#titleView #campusWardrobe:hover { background: #fff3d0; }
+.campus-tools {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(clamp(12px, 3vw, 64px), env(safe-area-inset-right));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px;
+  border: 1.5px solid #716445;
+  border-radius: 8px 12px 10px 8px;
+  background: linear-gradient(#fcf0ce,#ead7b1);
+  box-shadow: inset 0 1px #fff9e4, 0 3px #8b7052;
+  color: #34463a;
+}
+#titleView .campus-tools .utilities { display: flex; align-items: center; gap: 0; }
+#titleView .campus-tools .top-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 5px;
+  font: 700 .94rem/1 var(--ui);
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#titleView .campus-tools .top-button:hover { background: #dcccaa; color: #253d34; }
+#titleView .campus-tools .top-button:focus-visible, #titleView #campusWardrobe:focus-visible {
+  outline: 3px solid #244d42;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px #ffefbc;
+}
+.campus-tools .icon { width: 21px; height: 21px; flex: none; }
+.campus-tools .top-divider { height: 17px; border-color: #9e916f; }
+/* The quotation has its own brass-edged paper mount across the sky from the logo. */
+.campus-note {
+  position: absolute;
+  z-index: 3;
+  top: max(76px, calc(env(safe-area-inset-top) + 63px));
+  right: max(clamp(14px, 3vw, 64px), env(safe-area-inset-right));
+  width: clamp(238px, 27vw, 365px);
+  margin: 0;
+  padding: 12px 17px 11px;
+  border: 1.5px solid #796746;
+  border-left: 4px solid #9a6849;
+  border-radius: 4px 9px 7px 4px;
+  background: linear-gradient(115deg,#fff4d8,#f6e6bf);
+  box-shadow: inset 0 1px #fff8e2, 0 2px #a78b64;
+  color: #383d33;
+}
+.campus-note blockquote { margin: 0; font: italic clamp(17px, 1.55vw, 23px)/1.24 Georgia, serif; text-wrap: pretty; }
+.campus-note figcaption { margin-top: 5px; font: 700 .9rem/1.2 var(--ui); }
+.campus-note button {
+  display: block; width: 100%; padding: 0; border: 0; background: transparent;
+  font: inherit; text-align: start; color: inherit; cursor: pointer; touch-action: manipulation;
+}
+.campus-note button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.campus-note:has(button:hover) { background: #fff4d8; }
+#titleView .campus-note button:focus-visible { outline: 0; box-shadow: none; }
+.campus-note:has(button:focus-visible) { outline: 3px solid #244d42; outline-offset: 2px; }
+.campus-note figcaption a { position: relative; z-index: 1; color: #335746; text-underline-offset: 3px; }
+.campus-note a:focus-visible { outline: 2px solid #244d42; outline-offset: 2px; }
+
+@media (min-width: 761px) and (max-width: 1050px) and (min-height: 551px) {
+  .campus-note { width: min(38vw, 345px); }
+  .campus-note blockquote { font-size: clamp(19px, 2.55vw, 23px); }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #titleView .poster > .launch-panel.launch-panel { left: 3vw; width: min(42vw, 275px); top: max(75px, calc(env(safe-area-inset-top) + 61px)); }
+  .campus-note { top: max(70px, calc(env(safe-area-inset-top) + 56px)); right: max(9px, env(safe-area-inset-right)); width: 49%; padding: 8px 9px 8px 11px; }
+  .campus-note blockquote { font-size: clamp(14.5px, 3.55vw, 20px); line-height: 1.2; }
+  .campus-note figcaption { font-size: .82rem; margin-top: 4px; }
+}
+@media (max-width: 350px) and (max-height: 540px) and (orientation: portrait) {
+  .campus-note { top: max(62px, calc(env(safe-area-inset-top) + 53px)); width: 51%; padding: 6px 7px 5px 9px; }
+  .campus-note figcaption { margin-top: 3px; }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .campus-note { top: 10px; left: 46%; right: auto; transform: translateX(-50%); width: clamp(185px, 25vw, 270px); padding: 6px 10px; }
+  .campus-note blockquote { font-size: 14px; line-height: 1.15; }
+  .campus-note figcaption { margin-top: 3px; font-size: .78rem; }
+}
+@media (max-height: 550px) and (max-width: 650px) and (orientation: landscape) {
+  #titleView #campusWardrobe span { display: none; }
+  #titleView .poster > .launch-panel.launch-panel { top: 79px; }
+  .campus-note { left: 43%; width: clamp(170px, 34vw, 206px); top: 6px; }
+}
+@media (min-width: 460px) and (max-width: 530px) and (max-height: 550px) and (orientation: landscape) {
+  .campus-note { left: 91px; right: 166px; width: auto; transform: none; }
+}
+@media (max-width: 700px), (max-height: 550px) and (orientation: landscape) {
+  #titleView #campusWardrobe { gap: 4px; padding-inline: 2px 8px; font-size: .875rem; }
+  #campusWardrobe canvas { width: 54px; }
+  #titleView .campus-tools .top-button { font-size: .875rem; padding-inline: 6px; }
+  #titleView .campus-tools #soundToggle span { display: none; }
+}
+@media (max-width: 380px) {
+  #campusWardrobe canvas { width: 46px; }
+  #titleView #campusWardrobe { gap: 2px; }
+}
+@media (max-width: 540px) {
+  :root { --menu-picture-width: clamp(85px, 22vw, 104px); }
+  .shell-dialog #shellHeading, #archiveHeading, #stationTitle, #chapter-panel-title { gap: 7px; }
+  #hardwarePanel .hw-head, #peripheralPanel .per-head {
+    --menu-picture-width: 85px;
+    grid-template-columns: minmax(0,1fr) var(--menu-picture-width) auto;
+  }
+  #hardwarePanel .hw-glyph, #peripheralPanel .per-symbol { display: none; }
+  #hardwarePanel .hw-head::after, #peripheralPanel .per-head::after { grid-column: 2; }
+  :is(.hw-head,.per-head) > button { grid-column: 3; }
+  .atlas-dialog .atlas-header { margin-right: 40px; }
+  .atlas-dialog .atlas-header h2 { font-size: clamp(24px,6.5vw,30px); }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  :root { --menu-picture-width: 86px; }
+}
+@media (max-width: 390px) and (max-height: 720px) and (orientation: portrait) {
+  #titleView .launch-panel { margin-top: 55px; }
+}
+@media (max-width: 620px) and (max-height: 510px) and (orientation: landscape) {
+  #titleView .launch-panel { margin-top: 55px; }
+}

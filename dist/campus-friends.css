@@ -1,0 +1,133 @@
+/* These are independent objects in the courtyard, with a larger transparent hit area. */
+.campus-friends {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+#titleView .campus-friend {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  color: #284840;
+  border: 0;
+  border-radius: 24%;
+  box-shadow: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#titleView .campus-friend:focus-visible {
+  outline: 2px dashed #274d44;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #fff2c9;
+  border-radius: 22%;
+}
+.campus-friend svg {
+  display: block;
+  width: var(--art-width, 44px);
+  height: auto;
+  overflow: visible;
+}
+
+/* In the tightest crops a device may dock on a small bolted terminal leg. */
+.campus-friend[data-surface="terminal"]::before {
+  position: absolute; content: ""; z-index: -1; pointer-events: none;
+  width: 18px; height: var(--mount-depth); bottom: -6px; left: calc(50% - 9px);
+  border: 1px solid #525948; border-bottom-width: 3px; border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(90deg,#b3ad87 0 23%,#e3cda0 24% 74%,#8c9076 75%);
+}
+.floppy-figure { transform-origin: 63px 100px; }
+.floppy-eyes { transform-origin: 55px 73px; animation: friend-blink 7.7s infinite; }
+.floppy-shutter { transition: transform .2s ease-out; }
+.friend-floppy[data-pose='a'] .floppy-shutter { transform: translateX(-23px); }
+.fan-rotor { transform-origin: 58.5px 53px; animation: friend-spin 16s linear infinite; }
+.fan-flag { transform-origin: 68px 21px; transition: transform .18s ease-out; }
+.fan-air { opacity: 0; transition: opacity .18s ease-out; }
+.fan-leaves { opacity: .52; transform-origin: 114px 48px; }
+.friend-fan[data-pose='a'] .fan-air { opacity: .85; }
+.friend-fan[data-pose='b'] .fan-air { opacity: .55; }
+.friend-fan[data-pose='a'] .fan-flag { transform: rotate(22deg); }
+.friend-fan[data-pose='b'] .fan-flag { transform: rotate(-22deg); }
+.friend-fan[data-pose='a'] .fan-leaves { opacity: .96; transform: translate(5px, -8px) rotate(-16deg); }
+.friend-fan[data-pose='b'] .fan-leaves { opacity: .96; transform: translate(5px, 8px) rotate(25deg); }
+.ram-figure { transform-origin: 71px 73px; }
+.ram-bit { transform-origin: center; }
+@keyframes friend-blink {
+  0%, 88%, 92%, 100% { transform: scaleY(1); }
+  90% { transform: scaleY(.16); }
+}
+@keyframes friend-spin { to { transform: rotate(360deg); } }
+.friend-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.campus-friends[data-still] *, .campus-friends[data-suspended] * {
+  animation-play-state: paused;
+}
+:root[data-motion='reduced'] .campus-friend * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .campus-friend * { animation: none !important; transition: none !important; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .campus-friend:hover svg { filter: drop-shadow(0 1px 1px #fff0c4); }
+}
+
+.keycap-body { transform-origin: 61px 101px; }
+.key-spring { transform-origin: 64px 80px; }
+.key-crown, .key-spring { transition: transform .16s ease-out; }
+.key-click-lines, .receipt-two { opacity: 0; }
+.friend-keycap[data-pose='a'] .key-crown { transform: translate(0, 8px); }
+.friend-keycap[data-pose='a'] .key-spring { transform: scaleY(.67); }
+.friend-keycap[data-pose='a'] .key-contact { fill: #ffdd82; }
+.friend-keycap[data-pose='a'] .key-click-lines { opacity: 1; }
+.printer-body { transform-origin: 74px 102px; }
+.printer-sheet { transform: translateY(5px); transition: transform .24s ease-out; }
+.friend-printer[data-pose='a'] .printer-sheet { transform: translateY(-4px); }
+.friend-printer[data-pose='b'] .printer-sheet { transform: translateY(-1px); }
+.friend-printer[data-pose='b'] .receipt-one { opacity: 0; }
+.friend-printer[data-pose='b'] .receipt-two { opacity: 1; }
+.cpu-figure { transform-origin: 74px 91px; }
+.cpu-trace-a, .cpu-trace-b { opacity: .18; }
+.friend-cpu[data-pose='a'] .cpu-trace-a, .friend-cpu[data-pose='b'] .cpu-trace-b { opacity: 1; }
+#titleView .friend-roster {
+  --friend-x: 13.5%; --friend-y: 96.5%;
+  position: absolute; left: var(--friend-x); top: var(--friend-y);
+  transform: translate(calc(-50% + var(--friend-shift-x, 0px)), calc(-100% + var(--friend-shift-y, 0px)));
+  display: grid; place-items: center; width: max-content; min-width: 44px; min-height: 44px;
+  padding: 0 3px; margin: 0; border: 0; border-radius: 10px; background: transparent;
+  box-shadow: none; color: #25443e; cursor: pointer; pointer-events: auto;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.friend-roster > span {
+  display: inline-flex; align-items: center; gap: 3px; padding: 4px 6px 4px 4px;
+  font: 700 11px/1.05 var(--ui); border: 1px solid #5b7563; border-radius: 6px;
+  background: #f5efd5; box-shadow: 0 1px 0 #4b6a59;
+}
+.friend-roster svg { width: 14px; height: 14px; }
+.friend-roster b { font: inherit; }
+#titleView .friend-roster:focus-visible { outline: 2px dashed #244b40; outline-offset: -1px; }
+#titleView .campus-friends button[hidden] { display: none; }
+
+@media (max-height: 550px) and (orientation: landscape) {
+  #titleView .friend-roster { --friend-x: 5.5%; --friend-y: 97%; }
+}
+@media (max-width: 355px), (max-width: 700px) and (max-height: 450px) {
+  #titleView .friend-roster { padding: 0 1px; }
+  .friend-roster .roster-context { display: none; }
+}
+@media (min-width: 621px) and (max-width: 700px) and (max-height: 430px) {
+  #titleView .friend-roster { --friend-x: 23%; --friend-y: 15.5%; }
+}

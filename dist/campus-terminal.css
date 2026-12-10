@@ -1,0 +1,241 @@
+/* A free-standing campus terminal. The linkage and keyboard share one enamel casting. */
+#titleView .poster { min-height: max(100svh, 442px); }
+#titleView .poster > .launch-panel {
+  position: absolute;
+  inset: clamp(67px, 10.5svh, 110px) auto auto clamp(23px, 5.5vw, 95px);
+  width: clamp(225px, min(37vw, 52svh), 525px);
+  margin: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+#titleView .poster .launch-panel h1 { width: 100%; margin: 0; padding: 0; }
+#titleView .poster .launch-panel .wordmark { width: 100%; }
+#titleView .poster > .campus-console {
+  --rim: #433b30;
+  --shell: #8fa493;
+  --key-edge: #4f473b;
+  position: absolute;
+  z-index: 3;
+  inset: auto auto clamp(20px, 5.3svh, 66px) clamp(22px, 5.35vw, 93px);
+  display: block;
+  width: clamp(374px, 34.5vw, 500px);
+  margin: 0;
+  padding: 0 0 20px;
+  color: #34392f;
+  isolation: isolate;
+  font-family: var(--ui, sans-serif);
+}
+.campus-console::before {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 101%;
+  height: 19px;
+  border-radius: 50%;
+  background: #3e422e59;
+  transform: skewX(-22deg);
+  z-index: -1;
+}
+.console-case {
+  position: relative;
+  z-index: 1;
+  padding: 9px 13px 13px;
+  border: 2px solid var(--rim);
+  border-radius: 22px 22px 13px 13px / 16px 16px 13px 13px;
+  background: linear-gradient(#d5d6ac 0 3px, #a9b5a2 4px, #8da18e 30%, #708b79 96%);
+  box-shadow: inset 3px 0 #cdd4b3, inset -4px 0 #657d6c, inset 0 -5px #657b68,
+    0 5px #7a6a52, 0 7px var(--rim), 3px 8px 0 #47493666;
+}
+.console-case::before,
+.console-case::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  top: 13px;
+  border: 1px solid #465449;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #c9be96 0 40%, #656857 42% 56%, #b8b596 58%);
+  box-shadow: 0 1px #c5cbb2;
+}
+.console-case::before { left: 8px; }
+.console-case::after { right: 8px; }
+.console-fascia { display: flex; align-items: center; gap: 9px; height: 24px; margin: 0 9px 7px; }
+.console-display {
+  display: block;
+  width: 119px;
+  height: 19px;
+  padding: 1px 4px;
+  border: 2px solid #48594a;
+  border-radius: 4px 4px 5px 5px;
+  box-shadow: inset 1px 3px 2px #213b33a8, 0 1px #d0cfa5;
+  background: linear-gradient(#416455, #67876d);
+}
+.console-display svg { display: block; width: 100%; height: 100%; }
+.console-display path { fill: none; stroke: #e1e7ae; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.console-display .console-cursor { stroke: #ffc981; }
+.console-lamps { display: inline-flex; gap: 4px; }
+.console-lamps i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid #5e6451; background: #dcba79; box-shadow: inset 0 1px #fcdda6; }
+.console-lamps i + i { background: #73927b; box-shadow: inset 0 1px #adc0a1; }
+.console-grille {
+  width: 42px; height: 12px; margin-left: auto;
+  background: repeating-linear-gradient(105deg, transparent 0 4px, #5d7263 4px 6px, #b5c0a4 6px 7px);
+  clip-path: polygon(7% 0, 100% 0, 93% 100%, 0 100%);
+}
+.console-keybed {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  padding: 7px 7px 9px;
+  border: 1px solid #444b3e;
+  border-radius: 7px 7px 9px 9px;
+  background: #635f4d;
+  box-shadow: inset 0 2px 3px #383b2fbb, 0 1px #bac4a4;
+}
+.console-play-keys, .console-service-keys { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+#titleView .campus-console .terminal-key {
+  --key-top: #ffedc9;
+  --key-center: #f1d9ac;
+  --key-lip: #ba9b70;
+  --key-shadow: #7d6951;
+  --key-ink: #453c32;
+  position: relative;
+  inset: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  gap: 8px;
+  min-width: 0;
+  min-height: 50px;
+  margin: 0;
+  padding: 7px 5px 9px;
+  border: 1px solid var(--key-edge);
+  border-radius: 7px 7px 5px 5px;
+  color: var(--key-ink);
+  background: linear-gradient(var(--key-top), var(--key-center) 75%, var(--key-center));
+  box-shadow: inset 0 2px #fff7da83, inset 2px 0 #fff7da35, inset -2px 0 #744b3326,
+    inset 0 -3px var(--key-lip), 0 3px var(--key-shadow), 0 4px #373a2e;
+  font: 700 16px/1.05 var(--ui, sans-serif);
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: none;
+  white-space: normal;
+  transform: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 100ms ease, filter 120ms ease, box-shadow 100ms ease;
+}
+#titleView .campus-console .terminal-key[hidden] { display: none; }
+#titleView .campus-console .terminal-key .icon {
+  position: static; flex: none; width: 18px; height: 18px; margin: 0; padding: 0;
+  color: inherit; border: 0; background: transparent;
+}
+#titleView .campus-console .terminal-key.primary {
+  --key-top: #c87952;
+  --key-center: #a95338;
+  --key-lip: #91472f;
+  --key-shadow: #693e2e;
+  --key-ink: #fff7e4;
+}
+#titleView .campus-console .terminal-key.secondary {
+  --key-top: #ffdfaa;
+  --key-center: #e3b879;
+  --key-lip: #c49b67;
+}
+#titleView .campus-console .console-service-keys .terminal-key {
+  flex-direction: column; gap: 4px; min-height: 46px;
+  padding: 5px 2px 7px;
+  font-size: 13px;
+}
+#titleView .campus-console .console-service-keys .icon { width: 14px; height: 14px; }
+#titleView .campus-console .terminal-key.chapter-plaque {
+  --key-top: #d8e4c4; --key-center: #bfd0b2; --key-lip: #a0b395; --key-ink: #2d483b;
+}
+#titleView .campus-console .terminal-key:hover { filter: brightness(1.05); }
+#titleView .campus-console .terminal-key:focus-visible {
+  z-index: 2;
+  outline: 3px solid #fff7d3;
+  outline-offset: 2px;
+  box-shadow: inset 0 -3px var(--key-lip), 0 0 0 5px #315b56;
+}
+#titleView .campus-console .terminal-key:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 1px 2px #5c3b302b, inset 0 -1px var(--key-lip), 0 1px #393c2d;
+}
+.console-mount { position: absolute; left: 9%; right: 10%; bottom: 2px; height: 23px; display: flex; justify-content: space-between; pointer-events: none; }
+.console-mount i {
+  position: relative; width: 18%; height: 100%;
+  border: solid #4a4739; border-width: 0 2px 2px; border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg,#71806a 0 12%,#a7ab88 13% 27%,#8e9578 29% 78%,#697762 79%);
+  transform: skewX(-7deg);
+  box-shadow: inset 0 6px 0 #565d4e66;
+}
+.console-mount i + i { transform: skewX(7deg); }
+.console-mount i::after {
+  content: ""; position: absolute; bottom: -3px; left: -5px; right: -5px; height: 4px;
+  background: #686b55; border: 1px solid #414438; border-radius: 2px;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #titleView .poster > .launch-panel { top: 69px; left: 4.2vw; width: clamp(165px, 55vw, 330px); }
+  #titleView .poster > .campus-console {
+    left: max(8px, calc((100vw - 482px) * 0.4));
+    bottom: max(6px, env(safe-area-inset-bottom, 0px));
+    width: min(calc(100% - 16px), 478px);
+    padding-bottom: 12px;
+  }
+  #titleView .poster .courier-tableau {
+    width: min(119vw, 510px, 66svh);
+    min-width: 0;
+    right: -15%;
+    bottom: 110px;
+  }
+  #titleView .poster:has(#replayEnding:not([hidden])) .courier-tableau { bottom: 122px; }
+  .console-case { padding: 4px 7px 8px; border-radius: 16px 16px 10px 10px; }
+  .console-fascia { height: 14px; margin: 1px 11px 4px; gap: 6px; }
+  .console-display { width: 76px; height: 13px; }
+  .console-grille { width: 27px; height: 8px; }
+  .console-case::before, .console-case::after { top: 8px; width: 4px; height: 4px; }
+  .console-keybed { gap: 5px; padding: 4px 4px 7px; }
+  .console-play-keys, .console-service-keys { gap: 4px; }
+  #titleView .campus-console .terminal-key {
+    min-height: 44px; gap: 5px; padding: 4px 3px 6px; font-size: 14px;
+  }
+  #titleView .campus-console .terminal-key .icon { width: 15px; height: 15px; }
+  #titleView .campus-console .console-service-keys .terminal-key {
+    flex-direction: column; gap: 1px; min-height: 44px; padding: 3px 1px 6px;
+    font-size: 12px; line-height: 1.05;
+  }
+  #titleView .campus-console .console-service-keys .icon { width: 12px; height: 12px; }
+  .console-mount { height: 15px; }
+}
+@media (max-width: 365px) and (orientation: portrait) {
+  #titleView .poster .launch-panel { width: 49vw; }
+  #titleView .campus-console.has-save .console-play-keys .terminal-key { font-size: 12px; gap: 3px; }
+  #titleView .campus-console.has-save .console-play-keys .icon { width: 12px; height: 12px; }
+}
+@media (min-width: 761px) and (max-width: 960px) and (orientation: portrait) {
+  #titleView .poster > .launch-panel { top: 76px; width: 45vw; }
+  #titleView .poster > .campus-console { width: 355px; }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  #titleView .poster { min-height: max(100svh, 314px); }
+  #titleView .poster > .launch-panel { top: 58px; left: 3.8%; width: clamp(140px, min(30vw, 46svh), 238px); }
+  #titleView .poster > .campus-console { width: clamp(286px, 45vw, 430px); left: 3.3%; bottom: 8px; padding-bottom: 12px; }
+  .console-case { padding: 4px 7px 8px; border-radius: 13px 13px 8px 8px; }
+  .console-fascia { height: 14px; margin: 1px 11px 3px; }
+  .console-display { width: 70px; height: 12px; }
+  .console-grille { height: 8px; width: 25px; }
+  .console-case::before,.console-case::after { top: 7px; width: 4px; height: 4px; }
+  .console-keybed { gap: 5px; padding: 3px 4px 6px; }
+  .console-play-keys,.console-service-keys { gap: 4px; }
+  #titleView .campus-console .terminal-key { font-size: 13px; min-height: 44px; padding: 3px 4px 6px; gap: 4px; }
+  #titleView .campus-console .console-service-keys .terminal-key { min-height: 44px; padding: 3px 1px 5px; gap: 2px; font-size: 11px; }
+  #titleView .campus-console .terminal-key .icon { width: 14px; height: 14px; }
+  .console-mount { height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #titleView .campus-console .terminal-key { transition: none; }
+}
+:root[data-motion="reduced"] #titleView .campus-console .terminal-key { transition: none; }

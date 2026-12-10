@@ -1,0 +1,64 @@
+.game-heading .location-heading {min-width:0;max-width:42%;display:block;}
+#postAnnouncement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+#routeSign {display:grid;place-items:center;flex:none;width:26px;height:24px;color:#78583d;}
+#routeSign:is([data-state="right"],[data-state="left"],[data-state="here"],[data-state="use"],[data-state="ok"]) {
+  background:#ffdf99;border:1.5px solid #795831;border-radius:6px;box-shadow:0 2px #cfad7d;color:#29483e;
+}
+#routeSign[data-state="left"] svg {transform:scaleX(-1);}
+#routeSign:is([data-state="use"],[data-state="ok"]) {background:#28584d;border-color:#203c36;color:#fff4ce;}
+#gameView #nearby[data-ready] {color:#173e34;background:#e0edcb;border:1.5px solid #537454;
+  border-radius:5px;font:700 clamp(12px,1.1vw,15px)/1.18 var(--ui);}
+#gameView #nearby[data-confirmed] {background:#255246;color:#fff4cf;border-color:#204439;
+  font:700 clamp(12px,1.1vw,15px)/1.18 var(--ui);}
+#gameView #touchDeck [data-ready] {color:#fff9df;background:#375a42;border-color:#2c4735;box-shadow:inset 0 0 0 2px #ece8ae,0 2px #2c4735;}
+@media(prefers-reduced-motion:no-preference){
+  html[data-motion="full"] #routeSign[data-state="ok"] {animation:route-register .36s ease-out;}
+  @keyframes route-register {0%{transform:scale(.8)}55%{transform:scale(1.15)}100%{transform:scale(1)}}
+}
+.place-line {display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;}
+#subsystemName {color:#6d5740;font:700 clamp(13px,1vw,16px)/1.2 var(--ui);}
+#subsystemName::before {content:"·";margin-right:7px;}
+#gameView .location-heading h1 {font:650 clamp(14px,1.2vw,19px)/1.2 var(--ui);color:#6a5041;}
+.hardware-location {display:flex;gap:3px 14px;flex-wrap:wrap;align-items:baseline;
+  margin-top:3px;padding-left:10px;border-left:4px solid var(--component-ink,#46665c);color:#483930;}
+.hardware-location > span {display:inline-flex;gap:6px;align-items:baseline;min-width:0;}
+.hardware-location strong {font:700 clamp(23px,2vw,33px)/1.08 var(--display);overflow-wrap:break-word;}
+.hardware-location small {font:750 13px/1.2 var(--ui);color:#735a48;}
+.hardware-location [hidden] {display:none;}
+#gameView #hardwareStory figcaption {font-size:clamp(14px,1.05vw,18px);line-height:1.26;}
+#gameView .location-heading #raceScore:not([hidden]) {font-size:13px;}
+@media (max-width:800px), (orientation:landscape) and (max-height:550px) {
+  #gameView .game-heading {display:grid;height:auto;grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;gap:4px 9px;padding:5px clamp(10px,2vw,20px);}
+  #gameView .game-heading .location-heading {display:contents;}
+  #gameView .location-heading .place-line {grid-column:1;grid-row:1;}
+  #gameView .location-heading h1 {font-size:15px;}
+  #gameView .game-status {grid-column:2;grid-row:1;}
+  #gameView .hardware-location {grid-column:1/-1;grid-row:2;margin:0;}
+  #gameView .hardware-location strong {font-size:clamp(22px,4.7vw,28px);}
+  #gameView #hardwareStory {grid-column:1/-1;grid-row:3;border:0;justify-content:start;
+    gap:8px;margin:0;padding:0;}
+  #gameView #hardwareStory .story-picture {flex:0 0 78px;min-width:0;}
+  #gameView #hardwareStory figcaption {flex:1 1 auto;font-size:14px;max-width:none;}
+  #gameView .location-heading #raceScore:not([hidden]) {grid-row:4;grid-column:1/-1;margin:0;font-size:12px;}
+}
+@media (orientation:landscape) and (max-height:550px) and (min-width:540px) {
+  #gameView .game-heading {grid-template-columns:minmax(150px,1fr) minmax(145px,1.1fr) auto;gap:1px 10px;}
+  #gameView .hardware-location {grid-column:1;grid-row:2;}
+  #gameView .hardware-location strong {font-size:22px;}
+  #gameView #hardwareStory {grid-column:2;grid-row:1/3;}
+  #gameView #hardwareStory .story-picture {flex-basis:60px;}
+  #gameView #hardwareStory figcaption {font-size:13px;}
+  #gameView .game-status {grid-column:3;grid-row:1/3;}
+}
+/* Reserve the controls first on small devices. Long hardware names can wrap
+   without moving the Jump button below the visible screen. */
+@media (orientation:landscape) and (max-height:550px),
+       (orientation:portrait) and (max-width:620px) and (max-height:720px) {
+  #gameView:not([hidden]) {height:calc(100svh - 50px);min-height:0;}
+  #gameView > :not(#stage) {flex:none;}
+  #gameView:not([hidden]) #stage {flex:1 1 0;min-height:145px;height:auto;}
+}
+@media (orientation:landscape) and (max-height:550px) {
+  #gameView:not([hidden]) {height:100svh;}
+}

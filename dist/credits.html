@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6eed9">
+    <title>Lost Byte · Game and trailer credits</title>
+    <link rel="icon" href="assets/emblem.svg">
+    <style>
+      @font-face { font-family: Atkinson; src: url(assets/atkinson-regular.woff); font-weight: 400; font-display: swap; }
+      @font-face { font-family: Atkinson; src: url(assets/atkinson-bold.woff); font-weight: 700; font-display: swap; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f6eed9; color: #283e37; font: 1.1rem/1.5 Atkinson, system-ui, sans-serif; }
+      main { max-width: 37rem; margin: 5vh auto; padding: 1.5rem clamp(1.3rem, 6vw, 3rem) 2.5rem; }
+      header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 2px solid #c2b99a; padding-bottom: .8rem; }
+      header img { width: min(8rem, 37%); height: auto; }
+      canvas { width: min(10rem, 46%); height: auto; }
+      h1 { font-size: clamp(1.85rem, 7vw, 2.6rem); line-height: 1.05; margin: 1.3rem 0 1.7rem; }
+      h2 { font-size: 1.3rem; margin: 1.2rem 0 .2rem; }
+      p { margin: .35rem 0; }
+      a { color: #205b4b; text-underline-offset: .17em; }
+      .play { display: inline-block; margin-top: 1.8rem; padding: .65rem 1.25rem; background: #274d40; color: #fff9e9; border-radius: .7rem; font-weight: bold; text-decoration: none; }
+      a:focus-visible { outline: 3px solid #a24520; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><img src="assets/wordmark.svg" alt="Lost Byte"><canvas width="512" height="288" role="img" aria-label="Nova and Finn"></canvas></header>
+      <h1>Game and trailer credits</h1>
+      <h2>Created by Cantay Caliskan</h2>
+      <p><a href="https://www.cantaycaliskan.net/">cantaycaliskan.net</a></p>
+      <h2>Recording</h2>
+      <p><a href="https://opengameart.org/content/spectacle-carousel">“Spectacle Carousel”</a> by 3xBlast.</p>
+      <p>The game uses the artist’s loop and a closing excerpt from the full recording. The trailer rearranges sections of the full recording into one minute. Both mixes adjust level and EQ. Both use the recording under <a rel="license" href="https://creativecommons.org/licenses/by/3.0/">Creative Commons Attribution 3.0</a>.</p>
+      <a class="play" href="./">Play Lost Byte</a>
+    </main>
+    <script src="hero-art.js"></script>
+    <script src="menu-couriers.js"></script>
+    <script>window.MenuCouriers.draw(document.querySelector('canvas'));</script>
+  </body>
+</html>

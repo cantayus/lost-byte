@@ -1,0 +1,175 @@
+.machine-panel {
+  width: min(565px, calc(100vw - 22px));
+}
+.machine-panel .dialog-stripe {
+  background:repeating-linear-gradient(115deg,#a16647 0 17px,#e8c99d 17px 32px,#b68b65 32px 49px,#f6e4c7 49px 62px);
+}
+.machine-panel h2 {
+  text-transform: capitalize;
+}
+.machine-panel h2:focus {
+  outline: none;
+}
+.machine-panel .machine-instruction {
+  max-width: 44ch;
+  margin-bottom: 15px;
+  line-height: 1.48;
+}
+.machine-manifest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #f4e1be;
+  border-block: 1px solid #c1a37d;
+  font: 600 12px/1.4 var(--ui);
+}
+.machine-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0 12px;
+  border-radius: 3px;
+  background: #f8e8c9;
+}
+.machine-diagram text {
+  font:
+    700 12px ui-monospace,
+    monospace;
+  fill: #523e31;
+}
+.machine-controls {
+  display: flex;
+  gap: 9px;
+  margin: 12px 0 5px;
+}
+.machine-control {
+  flex: 1;
+  border: 1.5px solid #967453;
+  border-radius: 3px;
+  background: #fff0d4;
+  color: #543b2b;
+  box-shadow: 0 2px 0 #c19c74;
+  min-height: 47px;
+  padding: 6px 12px;
+  font: 700 18px/1.2 var(--ui);
+}
+.machine-control:enabled:hover {
+  background: #f4d49f;
+}
+.machine-control small {
+  display: block;
+  font: 550 11px/1.4 var(--ui);
+  color: #73553c;
+  margin-top: 3px;
+}
+.machine-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid #c5a784;
+  padding-top: 13px;
+  margin-top: 15px;
+}
+.queue-track {
+  display: flex;
+  gap: 4px;
+  padding: 12px 0 4px;
+}
+.queue-track span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 3px;
+  border: 1px dashed #b39774;
+  color: #766149;
+  background: #f5e9d0;
+}
+.queue-track b {
+  font: 700 12px/1.2 var(--mono);
+}
+.queue-track small {
+  font-size: 10px;
+}
+.queue-track .queued {
+  color: #704928;
+  background: #efd7ac;
+  border-style: solid;
+}
+.queue-track .served {
+  color: #325f52;
+  background: #b9d0b5;
+  border-style: solid;
+}
+.machine-panel .machine-message {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #78513d;
+  min-height: 1.4em;
+}
+.commissioned {
+  display: grid;
+  grid-template-columns: 55px 1fr;
+  align-items: start;
+  column-gap: 14px;
+  padding: 20px 0 5px;
+}
+.commissioned > span {
+  grid-row: 1/3;
+  display: grid;
+  place-items: center;
+  border: 2px solid #4d7c6b;
+  color: #315e52;
+  border-radius: 50%;
+  font: 700 35px/1 var(--display);
+  aspect-ratio: 1;
+}
+.commissioned h3 {
+  margin: 0;
+}
+.commissioned p {
+  margin: 4px 0 0;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .machine-panel .dialog-body {
+    padding: 14px 20px;
+  }
+  .machine-panel h2 {
+    font-size: 26px;
+    margin-bottom: 5px;
+  }
+  .machine-panel .machine-instruction {
+    margin: 4px 0;
+    font-size: 13px;
+    max-width: 90%;
+  }
+  .machine-manifest {
+    padding: 4px 8px;
+  }
+  .machine-diagram {
+    max-height: 70px;
+    margin: 2px 0;
+  }
+  .machine-controls {
+    margin: 6px 0;
+  }
+  .machine-control {
+    min-height: 36px;
+  }
+  .machine-bottom {
+    margin-top: 4px;
+    padding-top: 5px;
+  }
+  .machine-panel .machine-message:empty {
+    display: none;
+  }
+}
+.machine-panel .machine-message:empty {display:none;}
+.machine-panel .machine-instruction {margin-block:7px 10px;font-weight:700;}
+.machine-panel .machine-bottom .tiny-note:empty {display:none;}

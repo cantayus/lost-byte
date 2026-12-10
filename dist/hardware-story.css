@@ -1,0 +1,72 @@
+/* The story sits between the chapter name and its controls, outside the playfield. */
+#hardwareStory {
+  min-width: 0;
+  flex: 0 1 392px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 8px;
+  padding: 4px 12px;
+  color: #5b4438;
+  border-inline: 1px solid #d2baa0;
+}
+#hardwareStory[hidden] {display:none;}
+#hardwareStory .story-picture {flex:0 1 130px; min-width:78px;}
+#hardwareStory svg {display:block;width:100%;height:auto;overflow:visible;}
+#hardwareStory figcaption {flex:1 1 162px;font:600 clamp(12px,.92vw,16px)/1.2 var(--ui);text-wrap:pretty;}
+#hardwareStory .story-track {stroke:#9a8165; stroke-width:1.2;}
+@keyframes story-radio-wave {0%,100%{opacity:.5;}50%{opacity:1;}}
+@keyframes story-turn {to{transform:rotate(360deg);}}
+#hardwareStory[data-running="false"] :is(.story-carrier,.story-rotor,.story-radio),
+body:has(dialog[open]) #hardwareStory :is(.story-carrier,.story-rotor,.story-radio) {animation-play-state:paused;}
+@media(max-width:960px) {
+  #hardwareStory {flex-basis:285px;gap:7px;margin:0;padding:3px 9px;}
+  #hardwareStory .story-picture {flex-basis:98px;}
+}
+@media(max-width:770px) and (min-height:551px), (max-width:650px) {
+  #gameView .game-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 7px;}
+  #gameView .game-status {grid-column:2;grid-row:1;}
+  #hardwareStory {grid-column:1 / -1;grid-row:2;justify-content:flex-start;border:0;padding:3px 0 0;margin:0;gap:9px;}
+  #hardwareStory .story-picture {flex:0 0 96px;}
+  #hardwareStory figcaption {flex:1 1 auto;max-width:320px;font-size:12px;line-height:1.22;}
+}
+@media(max-width:620px) and (orientation:portrait) {
+  #gameView:has(#hardwareStory:not([hidden])) #stage {height:clamp(220px,calc(60svh - 32px),550px);}
+}
+@media(max-height:550px) and (orientation:landscape) {
+  #hardwareStory {flex:0 1 260px;gap:6px;padding:0 8px;margin:0;}
+  #hardwareStory .story-picture {flex:0 0 80px;min-width:0;}
+  #hardwareStory figcaption {font-size:11px;}
+}
+@media(max-width:650px) and (max-height:550px) and (orientation:landscape) {
+  #gameView .game-heading {height:auto;min-height:54px;padding-block:2px;}
+  #hardwareStory {padding:0;gap:6px;}
+  #hardwareStory .story-picture {flex-basis:65px;}
+  #hardwareStory figcaption {max-width:none;}
+  #gameView:has(#hardwareStory:not([hidden])) #stage {height:calc(100svh - 136px);}
+}
+#hardwareStory .story-replay {
+  display:grid;place-items:center; flex:0 0 30px;width:30px;height:30px;padding:4px;
+  color:#465b59;background:transparent;border:1px solid #acbcb0;border-radius:50%;cursor:pointer;
+}
+#hardwareStory .story-replay:hover {background:#e4eadd;border-color:#657b6f;}
+#hardwareStory .story-replay:focus-visible {outline:2px solid #315f73;outline-offset:2px;}
+#hardwareStory .story-replay svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+#hardwareStory .story-carrier {animation:story-transfer 2.9s linear 2 both;}
+#hardwareStory .story-radio {animation:story-radio-wave 2.9s linear 2 both;}
+#hardwareStory .story-rotor {transform-origin:16px 16px;animation:story-turn 2.9s linear 2 both;}
+#hardwareStory .story-launch {animation:story-launch 2.9s ease-in-out 2 both;}
+#hardwareStory .story-arrival {animation:story-arrival 2.9s ease-in-out 2 both;}
+@keyframes story-transfer {0%,6%{transform:translateX(-7px);opacity:0;}16%{opacity:1;}78%{opacity:1;}94%,100%{transform:translateX(51px);opacity:0;}}
+@keyframes story-launch {0%,23%{opacity:.95;}42%,100%{opacity:0;}}
+@keyframes story-arrival {0%,64%{opacity:0;}81%,100%{opacity:.95;}}
+#hardwareStory[data-running="false"] :is(.story-launch,.story-arrival),body:has(dialog[open]) #hardwareStory :is(.story-launch,.story-arrival){animation-play-state:paused;}
+@media(max-width:770px) and (min-height:551px), (max-width:650px) {
+  #hardwareStory .story-replay{margin-left:auto;}
+}
+@media(prefers-reduced-motion:reduce) {
+  #hardwareStory :is(.story-carrier,.story-rotor,.story-radio,.story-launch,.story-arrival){animation:none;opacity:1;}
+  #hardwareStory .story-carrier{transform:translateX(17px);}
+}
+:root[data-motion="reduced"] #hardwareStory :is(.story-carrier,.story-rotor,.story-radio,.story-launch,.story-arrival){animation:none;opacity:1;}
+:root[data-motion="reduced"] #hardwareStory .story-carrier{transform:translateX(17px);}
