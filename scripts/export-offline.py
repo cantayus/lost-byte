@@ -10,6 +10,8 @@ def export(destination):
     dist = Path(__file__).resolve().parents[1] / "dist"
 
     def asset_url(relative):
+        # Public recordings carry a content revision for returning players.
+        relative = relative.partition("?")[0]
         mime = mimetypes.guess_type(relative)[0] or "application/octet-stream"
         encoded = base64.b64encode((dist / relative).read_bytes()).decode("ascii")
         return f"data:{mime};base64,{encoded}"

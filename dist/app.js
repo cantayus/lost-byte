@@ -488,7 +488,7 @@
         '<section class="maker-card"><p class="maker-role">Created by</p>' +
         '<h3>Cantay Caliskan</h3><a class="maker-link" href="https://www.cantaycaliskan.net/" target="_blank" rel="noopener">cantaycaliskan.net</a>' +
         '<svg viewBox="0 0 96 52" class="maker-rail" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><path d="M4 8h28l29 19h28M4 27h85M4 45h27l30-18"/></g><g fill="currentColor"><rect x="1" y="4" width="8" height="8"/><rect x="1" y="22" width="9" height="9"/><rect x="1" y="41" width="8" height="8"/><rect x="80" y="20" width="13" height="14"/></g></svg></section>' +
-        '<p class="credit-license">Original chapter scores feature <a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">Versilian Studios instruments</a> (CC0).</p>' +
+        '<p class="credit-license">Original chapter and course scores feature <a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">Versilian Studios instruments</a> (CC0).</p>' +
         '<p class="credit-license">Campus, recovery, victory and trailer music adapted from <a href="https://opengameart.org/content/spectacle-carousel" target="_blank" rel="noopener">“Spectacle Carousel” by 3xBlast</a> under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>' +
         '<p class="credit-license"><a href="assets/atkinson-license.txt" target="_blank" rel="noopener">Typeface license</a></p>' +
         '<div class="action-row">' +
@@ -705,7 +705,7 @@
     close();
     countChapterTime(true);
     window.Harbor.resume();
-    audio('scene', latest?.rivalActive ? 'boss' : 'play', latest?.chapter);
+    audio('scene', latest?.rivalActive ? 'boss' : 'play', latest?.chapter, latest?.players?.[0]?.area);
   }
   function home() {
     countChapterTime(false);
@@ -928,7 +928,7 @@
       $('signalCells').innerHTML=Array.from({length:total},(_,i)=>'<i class="'+(i<remaining?'charged':'spent')+'"></i>').join('');
       meter.setAttribute('aria-label',(d.coop?'Crew signal':'Signal')+' integrity, '+remaining+' of '+total+' charges');
     }
-    const scoreChanged = !latest || latest.chapter !== d.chapter || latest.rivalActive !== d.rivalActive;
+    const scoreChanged = !latest || latest.chapter !== d.chapter || latest.rivalActive !== d.rivalActive || latest.players[0]?.area !== d.players[0]?.area;
     latest = d;
     const separate = d.players.some((other) => other.area !== p.area);
     const district = !separate && window.HarborDistricts?.has(p.area);
@@ -979,7 +979,7 @@
       speak(objective);
     }
     if (scoreChanged && !dialog.open && !d.loss && !d.pendingChallenge)
-      audio('scene', d.rivalActive ? 'boss' : 'play', d.chapter);
+      audio('scene', d.rivalActive ? 'boss' : 'play', d.chapter, d.players[0]?.area);
   });
   window.addEventListener('harbor:sfx', (e) => {
     if (inGame && ['anchor', 'portal'].includes(e.detail.type) && !settings.reducedMotion) {

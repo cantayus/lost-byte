@@ -46,25 +46,44 @@ class AudioGraph extends EventTarget {
   }
   createBuffer(channels,length) {return {getChannelData:()=>new Float32Array(length)};}
 }
-const html = fs.readFileSync(path.join(__dirname,'../dist/index.html'),'utf8');
+const indexPath = path.join(__dirname, '../dist/index.html');
+let html = fs.readFileSync(indexPath, 'utf8');
+if (process.argv.includes('--stamp')) {
+  html = html.replace(/(data-(?:menu|score)=")(assets\/[\w-]+\.m4a)(?:\?v=[a-f\d]+)?"/g, (_, attr, asset) => {
+    const contents = fs.readFileSync(path.join(__dirname, '../dist', asset));
+    const revision = createHash('sha256').update(contents).digest('hex').slice(0, 10);
+    return attr + asset + '?v=' + revision + '"';
+  });
+  fs.writeFileSync(indexPath, html);
+}
 const plates = [...html.matchAll(/<i data-world="([^"]+)" data-score="([^"]+)" data-rival-at="([^"]+)"/g)]
   .map(([,world,score,rivalAt])=>({dataset:{world,score,rivalAt}}));
-assert.deepEqual(plates.map(p=>p.dataset.world),
+const worlds = plates.filter(p => !['train','ship','packet','signal','induction','reflection'].includes(p.dataset.world));
+const routes = plates.filter(p => !worlds.includes(p));
+assert.equal(routes.length, 6);
+assert.deepEqual(worlds.map(p=>p.dataset.world),
   ['harbor','memory','tensor','orchard','board','storage','power','thermal','network','prism']);
 assert.equal(new Set(plates.map(p=>p.dataset.score)).size, plates.length, 'each chapter needs its own recording');
+function recordingHash(reference, filename) {
+  const [asset, revision] = reference.split('?v=');
+  assert.equal(asset, 'assets/' + filename);
+  const contents = fs.readFileSync(path.join(__dirname, '../dist', asset));
+  assert(contents.length, 'Empty recording: ' + asset);
+  const digest = createHash('sha256').update(contents).digest('hex');
+  assert.equal(revision, digest.slice(0, 10), 'Refresh the recording revision for ' + asset);
+  return digest;
+}
+recordingHash(html.match(/data-menu="([^"]+)"/)[1], 'campus-theme.m4a');
 const recordings = new Set();
 for (const {dataset:{world,score}} of plates) {
-  assert.equal(score, 'assets/score-'+world+'.m4a');
-  const asset = path.join(__dirname,'../dist',score);
-  assert(fs.existsSync(asset) && fs.statSync(asset).size > 0, 'Missing chapter recording: '+score);
-  const digest = createHash('sha256').update(fs.readFileSync(asset)).digest('hex');
+  const digest = recordingHash(score, 'score-' + world + '.m4a');
   assert(!recordings.has(digest), 'Duplicate chapter recording: '+score);
   recordings.add(digest);
 }
-const manifest = {content:{querySelectorAll:()=>plates}};
+const manifest = list => ({content:{querySelectorAll:()=>list}});
 const cue = id => plates.find(p=>p.dataset.world===id).dataset;
 const course = new Media(), doc = new EventTarget(), bus=new EventTarget();
-doc.getElementById=id=>id==='atlasPlates'?manifest:course;
+doc.getElementById=id=>id==='atlasPlates'?manifest(worlds):id==='routeScores'?manifest(routes):course;
 doc.createElement=()=>new Media();doc.visibilityState='visible';
 bus.AudioContext=AudioGraph;
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../dist/audio.js'),'utf8'), {
@@ -101,7 +120,7 @@ const sound=bus.DriftAudio, by=source=>players.find(p=>p.src===source && !p.paus
   assert(heard(race));assert.equal(race.currentTime,Number(cue('harbor').rivalAt));race.currentTime=29;
   sound.scene('recovery');by('recovery').decoded();await settle();sound.scene('boss');await settle();
   assert(heard(race));assert.equal(race.currentTime,29);
-  for(const {dataset:{world,score,rivalAt}} of plates.slice(1)) {
+  for(const {dataset:{world,score,rivalAt}} of worlds.slice(1)) {
     sound.scene('play',world);
     const chamber=by(score);chamber.decoded();await settle();
     assert(heard(chamber));assert.equal(chamber.currentTime,0,world+' arrival downbeat');
@@ -112,7 +131,13 @@ const sound=bus.DriftAudio, by=source=>players.find(p=>p.src===source && !p.paus
     sound.scene('play',world);await settle();
     assert(heard(chamber));assert.equal(chamber.currentTime,5.2,world+' returns to the exploration phrase');
   }
+  for(const {dataset:{world,score}} of routes) {
+    sound.scene('play','harbor',world);const route=by(score);route.decoded();await settle();
+    assert(heard(route));assert.equal(route.currentTime,0);
+  }
+  sound.scene('boss','harbor','race');const duel=by(cue('harbor').score);duel.decoded();await settle();
+  assert(heard(duel));assert.equal(duel.currentTime,Number(cue('harbor').rivalAt));
   sound.scene('win');by('coda').decoded();await settle();assert(heard(by('coda'))&&!by('coda').loop);
   sound.scene('title');by('campus').decoded();await settle();assert(heard(by('campus'))&&by('campus').loop);
-  console.log('PASS ten chapter themes and rival downbeats, lazy loading, rapid retry, playheads, pause, visibility, mute, coda and menu');
+  console.log('PASS ten chapter themes, six harbor courses and rival downbeats, lazy loading, rapid retry, playheads, pause, visibility, mute, coda and menu');
 })().catch(error=>{console.error(error);process.exitCode=1;});

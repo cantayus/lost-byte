@@ -32,6 +32,22 @@ SAMPLES = (
      "4bfeddd80e7dd07d71f627d16b7458231c6b14118b8b8b3fe039ba8b73d88236"),
     ("pizz-high.wav", "Strings/Cello Section/pizzT/pizzT_C3_v1_RR1.wav",
      "63353870ad00cebe9882b96abcceae12480d37b78b62ded6228fb638871e8a81"),
+    ("piano-low.wav", "Keys/Upright Piano/Player_dyn2_rr1_016.wav",
+     "87b90b8161b5ddac5f1e81cce7895c726aff220e735586059c7ed684a5ae82dc"),
+    ("piano-high.wav", "Keys/Upright Piano/Player_dyn2_rr1_024.wav",
+     "a00ae1a2b2a78c154b067a9709afc1ce2d3be9f08d9f4ad3c9c869a7db80eb75"),
+    ("clarinet-low.wav", "Woodwinds/Clarinet/susLong/DCClar_susLong_D3_v1_rr1_sum.wav",
+     "74ba0ec6cb0698f314b07cee2f63cd309d5fd30db262d10d1f69e6aec9cd5896"),
+    ("clarinet-high.wav", "Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v1_rr1_sum.wav",
+     "61ff877d4b500c2e1b6b51f693cd1ea8df05c7473c2ea458a207b1450495e430"),
+    ("drum.wav", "Percussion/BDrumNewhit_v1_rr1_Sum.wav",
+     "dbd08796629b6987b64d03810b6d93f3a42dd7d05a15027b0af144bde46114fc"),
+    ("rim.wav", "VSCO 1 Percussion/drums/snare/drum1/snare1_click.wav",
+     "3f6aaba722d83629c2bc5dbbba3815eca496658cef3f6a48ae6972c74ba5b5e2"),
+    ("conga.wav", "VSCO 1 Percussion/drums/other/ethnic/congo/muted/ethnicHigh_hit_mp_1.wav",
+     "b7fecd77b7269acdf8643dcb44544016087c08d83bb605ecc05a13769cbfb15c"),
+    ("shaker.wav", "VSCO 1 Percussion/varWood/Camo's Shaker/shake1.wav",
+     "025ee4e9e80349cf1d593b02c39e14f17f643fd7f078da49e9b33989c53c0878"),
 )
 
 
