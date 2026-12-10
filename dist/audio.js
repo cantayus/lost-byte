@@ -2,8 +2,8 @@
   'use strict';
 
   const levels = { music: 0.65, effects: 0.8, lowMix: false, muted: true, characterSounds:true };
-  // Beat-aligned entries into 3xBlast’s 156-bar, 165 BPM game loop.
-  const bar = 4 * 60 / 165;
+  // The 156-bar game edit runs at 154 BPM. Scene entries land on a downbeat.
+  const bar = 4 * 60 / 154;
   const passages = { title: 0, play: 12 * bar, boss: 84 * bar, win: 0 };
   const recording = document.getElementById('courierScore');
   const loopSource = recording.getAttribute('src');
@@ -466,7 +466,7 @@
         return;
       }
       turboPlayers.add(player);
-      if (current === 'play' || current === 'boss') recording.playbackRate = 1.06;
+      if (current === 'play' || current === 'boss') recording.playbackRate = 1.025;
     }
     if (type === 'win') turboPlayers.clear();
     if (type === 'fall') {
