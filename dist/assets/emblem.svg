@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 42" role="img" aria-label="Eight-pin home beacon">
+  <title>Eight-pin home beacon</title>
+  <path d="M2 4h10v4H2zm0 10h10v4H2zm0 10h10v4H2zm0 10h10v4H2zM36 4h10v4H36zm0 10h10v4H36zm0 10h10v4H36zm0 10h10v4H36z" fill="#c8b591"/>
+  <path d="M3 4h8m-8 10h8m-8 10h8m-8 10h8M38 4h7m-7 10h7m-7 10h7m-7 10h7" fill="none" stroke="#e9e3d1"/>
+  <path d="M9.5 1.5h24l5 5v33h-29z" fill="#b6c6b0" stroke="#33494a" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M13 5.5h18.8l3.3 3.3v26.7H13z" fill="#31474b"/>
+  <path d="m15 20.7 9-11.5 9 11.5h-4.7v8.4h-8.7v-8.4z" fill="#f2edde"/>
+  <path d="M22.4 22h3.4v7.1h-3.4z" fill="#a8997a"/>
+  <path d="M16 32.5h16" fill="none" stroke="#839285" stroke-width="1.1" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-13 0 406 180" role="img" aria-label="Lost Byte">
+<title>Lost Byte</title>
+<desc>A two-line enamel wordmark in pale ceramic and burnished terracotta. A miniature return beacon sits inside the O.</desc>
+<defs>
+ <linearGradient id="pale-enamel" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#fff8e8"/><stop offset=".56" stop-color="#fff0d5"/><stop offset="1" stop-color="#edcf9e"/>
+ </linearGradient>
+ <linearGradient id="sand-enamel" x1="0" y1="0" x2=".08" y2="1">
+  <stop stop-color="#ffd194"/><stop offset=".47" stop-color="#ea9358"/><stop offset="1" stop-color="#be634a"/>
+ </linearGradient>
+ <g id="lost" transform="translate(18 11)">
+  <path d="M0 0h25v48h48v19H0Z"/>
+  <path fill-rule="evenodd" d="M91 0h54l13 13v41l-13 13H90L77 54V14zm12 18v30h29V18z"/>
+  <path d="M176 0h70v18h-56v7h43l13 13v17l-13 12h-72V49h59v-8h-43l-14-12V13z"/>
+  <path d="M252 0h98v20h-36v47h-26V20h-36Z"/>
+ </g>
+ <g id="byte" transform="translate(18 89)">
+  <path fill-rule="evenodd" d="M0 0h62q20 0 20 17v7q0 7-8 10 10 4 10 13v5q0 16-18 16H0zm26 15v11h24q6 0 6-5t-6-6zm0 27v11h26q6 0 6-5t-6-6z"/>
+  <path d="M86 0h31l20 24 20-24h31l-38 45v23h-27V45Z"/>
+  <path d="M186 0h92v20h-32v48h-27V20h-33Z"/>
+  <path d="M284 0h79v18h-52v8h44v16h-44v8h52v18h-79Z"/>
+ </g>
+</defs>
+<g fill="#403838" stroke="#403838" stroke-width="9" stroke-linejoin="round">
+ <g transform="translate(3 9)"><use href="#lost"/><use href="#byte"/></g>
+ <g transform="translate(1.5 4)" fill="#816c5d" stroke="#816c5d"><use href="#lost"/><use href="#byte"/></g>
+ <use href="#lost"/><use href="#byte"/>
+</g>
+<use href="#lost" fill="url(#pale-enamel)"/><use href="#byte" fill="url(#sand-enamel)"/>
+<g fill="#ffe1a7"><path d="M29 92h45l4 3H28zm91 0h13l3 3h-15zm90 0h62v3h-62zm100 0h49v3h-49z"/></g>
+<g transform="translate(18 11)">
+ <path d="M103 18h29v30h-29z" fill="#403838"/>
+ <g fill="#c3ac88"><path d="M105 23h6v3h-6zm0 6h6v3h-6zm0 6h6v3h-6zm0 6h6v3h-6zM124 23h6v3h-6zm0 6h6v3h-6zm0 6h6v3h-6zm0 6h6v3h-6z"/></g>
+ <path d="M109 22h13l4 4v19h-17z" fill="#b5c7b2"/>
+ <path d="m111 33 6.5-7 6.5 7h-3v7h-7v-7z" fill="#403838"/><path d="M116 35h3v5h-3z" fill="#f3e9cd"/>
+ <path d="M110 42.7h13" stroke="#738678" stroke-width="1"/>
+</g>
+<g fill="none" stroke="#425d58" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M-2 117h14l4 4h8M-8 129h30M-5 142h12l5-5h8"/></g>
+<g stroke="#403838" stroke-width="1.5">
+ <circle cx="-2" cy="117" r="2.6" fill="#d4c4a5"/><circle cx="-8" cy="129" r="2.5" fill="#d4c4a5"/><circle cx="-5" cy="142" r="2.6" fill="#d4c4a5"/>
+</g>
+</svg>
