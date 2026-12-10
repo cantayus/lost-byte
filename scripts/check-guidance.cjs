@@ -130,6 +130,18 @@ for(let i=0;i<2;i++){
 }
 use();await settle();assert.equal(g.getState().chapterStep,1);
 assert(player(1).guide.x>player(1).x,'shared repair leaves the other courier with a forward objective');
+const creditsBeforeRevisit=good.length;
+let visits=0;
+bus.HardwareCampaign.inspect=async(id,index)=>{assert.equal(id,'memory');assert.equal(index,0);visits++;return {success:true};};
+g.action(0,'right',true);step(52);g.action(0,'right',false);
+assert(player().x>service.x+85,'left the original control behind');
+g.action(0,'left',true);
+for(let i=0;i<135 && player().x>service.x+8;i++)step(1);
+g.action(0,'left',false);step(16);
+assert(Math.abs(player().x-service.x)<35 && player().hint.startsWith('Inspect '));
+use();await settle();
+assert.equal(visits,1,'completed station re-opens its real console when returning from the right');
+assert.equal(g.getState().chapterStep,1);assert.equal(good.length,creditsBeforeRevisit);
 console.log('PASS directional TX/RX in both revisions and safe co-op migration to a boost-proof service contact');
 const leg=(r)=>({boss:{...fresh.boss,active:true,round:r,legStart:0,started:0}});
 start('race',980,303,leg(1),{clue:'TIDE',clues:['TIDE','BELL','BELL','BELL','BELL']});

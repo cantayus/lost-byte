@@ -4,7 +4,7 @@ Nova and Finn have an eight-bit address and ten hardware worlds to cross. Run th
 
 [Play Lost Byte](https://cantayus.github.io/lost-byte/) · [Start with sound off](https://cantayus.github.io/lost-byte/?sound=off)
 
-Use **→** to run, **←** to brake, **Space** to jump and **E** to use a station. Touch controls use the same actions. Time gates change the hardware revision as you travel right.
+Use **←** and **→** to run either way, **Space** to jump and **E** to use a station. The next repair lies to the right. Double back for a missed pickup, a better run-up or another look at a machine. Touch controls use the same actions.
 
 ## Run locally
 
@@ -12,8 +12,17 @@ From the repository root, run `python3 -m http.server --bind 127.0.0.1 --directo
 
 The game runs directly from `dist/`. The Node.js checks in `scripts/` cover movement, the campaign, route guidance, checkpoints, signal integrity and music transitions. GitHub Actions runs them before deploying `dist/` from `main`. Select **GitHub Actions** as the repository’s Pages source.
 
+## Rebuild the chapter music
+
+The playable game includes the finished stereo tracks. To render the scores from their notation, use Python with NumPy and SciPy, and put FFmpeg on your path. Run these commands from the repository root.
+
+```sh
+python3 scripts/fetch-score-samples.py /tmp/lost-byte-instruments
+python3 scripts/compose-chapters.py dist/assets --samples /tmp/lost-byte-instruments
+```
+
 ## Credits
 
-Created by [Cantay Caliskan](https://www.cantaycaliskan.net/). The soundtrack adapts “Spectacle Carousel” by 3xBlast under CC BY 3.0. [Original recording](https://opengameart.org/content/spectacle-carousel) · [Game and trailer edits](dist/credits.html) · [Music license](https://creativecommons.org/licenses/by/3.0/)
+Created by [Cantay Caliskan](https://www.cantaycaliskan.net/). The ten original chapter scores feature acoustic samples from [Versilian Studios Chamber Orchestra](https://github.com/sgossner/VSCO-2-CE) (CC0). The campus, recovery, victory and trailer cues adapt [“Spectacle Carousel” by 3xBlast](https://opengameart.org/content/spectacle-carousel) under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Game and trailer credits](dist/credits.html)
 
 The bundled Atkinson Hyperlegible and Barlow Condensed fonts use the SIL Open Font License 1.1. [Atkinson license](dist/assets/atkinson-license.txt) · [Barlow license](dist/assets/barlow-license.txt)

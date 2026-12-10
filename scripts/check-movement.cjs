@@ -11,7 +11,9 @@ const dt = 1 / 120;
 let frame,
   now = 100,
   events = [];
-const surface = { getContext: () => ({}), getBoundingClientRect: () => ({ width: 0, height: 0 }) };
+const viewport = {width:0,height:0}, views = [];
+const drawing = new Proxy({measureText:()=>({width:30})},{get:(o,k)=>o[k] || (()=>{})});
+const surface = { getContext: () => drawing, getBoundingClientRect: () => viewport };
 const doc = { getElementById: () => surface, addEventListener() {}, hidden: false };
 const bus = new EventTarget();
 class Custom extends Event {
@@ -32,9 +34,15 @@ const runtime = {
   },
   cancelAnimationFrame() {},
 };
+runtime.captureView = (p,cam,width,group) => views.push({cam,width,people:group.map(q=>q.x)});
 for (const file of ['model.js','districts.js','hardware-campaign.js','campaign-art.js',
-  'logic-traversal.js','device-traversal.js','game.js'])
-  vm.runInNewContext(fs.readFileSync(path.join(base, file), 'utf8'), runtime, { filename: file });
+  'logic-traversal.js','device-traversal.js','game.js']) {
+  let source=fs.readFileSync(path.join(base,file),'utf8');
+  // Record the production viewport at the last boundary before painting pixels.
+  if(file==='game.js')source=source.replace('paintView(ctx, p, cam, width, group, pw / (dpr * width), ph / (dpr * H));',
+    'captureView(p,cam,width,group);');
+  vm.runInNewContext(source,runtime,{filename:file});
+}
 const game = bus.Harbor;
 bus.addEventListener('harbor:sfx', (e) => events.push(e.detail));
 const tick = (n = 1) => {
@@ -446,26 +454,29 @@ test('The same roof, a walk-off, and midair thruster saves keep ordinary control
   assert.equal(events.filter(e=>e.correction).length,1);
   releaseOnly();
 });
-test('Brake stops a runner with one scuff and never starts a backward run', () => {
-  floor();
-  game.action(0,'right',true);tick(30);
-  const entry=savedActor().vx,at=actor().x;
-  game.action(0,'right',false);game.action(0,'left',true);
-  tick();checkNear(savedActor().vx,entry-2480*dt,.02,'opposing traction');
-  until(()=>savedActor().vx===0,30);
-  const stopped=actor().x;
-  assert(stopped>at && stopped-at<24,'bounded stopping distance');
-  tick(45);
-  assert.equal(actor().x,stopped,'holding Brake at rest');
-  assert.equal(events.filter(e=>e.type==='pivot').length,1);
-  jump();tick(4);
-  assert.equal(savedActor().vx,0,'Brake cannot create backward airspeed from rest');
-  game.action(0,'left',false);game.action(0,'right',true);tick();
-  assert.equal(events.filter(e=>e.type==='pivot').length,1,'no airborne scuff');
-  assert(savedActor().vx>0,'Run accelerates forward after releasing Brake');releaseOnly();
+test('A close ground reversal skids once, changes facing and reaches full speed in either direction', () => {
+  for(const sign of [1,-1]){
+    seated('train',158,313,0);
+    const take=sign===1?'right':'left', reverse=sign===1?'left':'right';
+    game.action(0,take,true);tick(25);
+    assert.equal(savedActor().vx,sign*326);
+    const at=actor().x;
+    game.action(0,take,false);game.action(0,reverse,true);tick();
+    checkNear(savedActor().vx,sign*(326-2480*dt),.02,'turn traction');
+    assert.equal(savedActor().face,-sign);
+    until(()=>savedActor().vx*sign<=0,30,'turn through zero');
+    const travel=(actor().x-at)*sign;
+    assert(travel>0 && travel<24,'braking travel within 24 units');
+    until(()=>savedActor().vx===-326*sign,40,'full return speed');
+    assert.equal(events.filter(e=>e.type==='pivot').length,1);
+    jump();tick(2);game.action(0,reverse,false);game.action(0,take,true);tick(12);
+    assert.equal(savedActor().face,sign);
+    assert.equal(events.filter(e=>e.type==='pivot').length,1,'air control has no ground scuff');
+    releaseOnly();
+  }
 });
-test('Brake wins across input sources; releasing the last hold resumes only the intended runner', () => {
-  seated('train',40,313,0);
+test('Neutral opposing inputs and mixed releases preserve each co-op player’s direction', () => {
+  seated('train',130,313,0);
   game.start({coop:true,save:game.snapshot(),settings:{preset:'Explorer',speed:1}});
   tick(20);
   const velocity=i=>game.snapshot().players[i].vx;
@@ -476,21 +487,69 @@ test('Brake wins across input sources; releasing the last hold resumes only the 
   const pad={index:0,axes:[0],buttons:[]};
   runtime.navigator.getGamepads=()=>[pad];
   game.action(0,'right',true);
-  pressKey('ArrowRight',true);tick(18);
+  pressKey('ArrowLeft',true);tick(18);
+  assert(velocity(0)>0 && velocity(1)<0,'partners run in opposite directions');
   pad.axes[0]=-1;pressKey('KeyA',true);tick(24);
   assert.equal(velocity(0),0);
-  assert(velocity(1)>300,'Finn still runs with his own controls');
-  pressKey('ArrowRight',false);
+  pressKey('ArrowLeft',false);
   pad.axes[0]=0;tick(3);
-  assert.equal(velocity(0),0,'keyboard Brake still held after pad centers');
+  assert.equal(velocity(0),0,'keyboard left still balances held right after pad centers');
   pressKey('KeyA',false);tick(6);
-  assert(velocity(0)>0,'held Run resumes on final Brake release');
-  game.action(0,'left',true);
-  game.action(0,'right',false);tick(12);
-  game.action(0,'left',false);tick(12);
-  assert.equal(velocity(0),0,'releasing Run first leaves no latent acceleration');
+  assert(velocity(0)>0,'releasing the final left source restores right');
+  pad.axes[0]=-1;game.action(0,'right',false);tick(15);
+  assert(velocity(0)<0,'releasing right first leaves genuine left control');
+  pad.axes[0]=0;tick(24);
+  assert.equal(velocity(0),0);
   assert.equal(velocity(1),0);
   delete runtime.navigator.getGamepads;
+});
+test('A leftward drop restores a left-facing runner with room to retry from the last safe deck', () => {
+  seated('train',991,306,0);
+  const deaths=actor().deaths;
+  game.action(0,'left',true);
+  until(()=>actor().deaths>deaths,180,'missed left edge');
+  game.action(0,'left',false);
+  until(()=>actor().grounded,140,'recovered on the preceding safe roof');
+  assert.equal(savedActor().face,-1);
+  assert(actor().x>=1020 && actor().x<1050,'room for another leftward takeoff: '+actor().x);
+  const x=actor().x;
+  game.action(0,'left',true);tick(16);
+  assert(actor().x<x-12 && savedActor().vx<0);releaseOnly();
+  const save=game.snapshot();
+  game.start({save});tick(12);
+  assert.equal(savedActor().face,-1,'save preserves facing on a stationary restored courier');
+});
+test('Running back to a previous roof also earns a properly timed spring step', () => {
+  seated('train',467,294,0);
+  game.action(0,'left',true);tick(27);
+  jump();tick(52);jump(false);
+  until(()=>actor().springReady && !actor().grounded,100,'leftward spring approach');
+  jump();until(()=>actor().grounded,24,'physical leftward foot contact');tick();
+  assert(actor().springing && savedActor().vx<0 && savedActor().face===-1);
+  assert.equal(rebounds().length,1);
+  releaseOnly();
+});
+test('Phone and desktop cameras give look-ahead on the return trip and keep split players in frame', () => {
+  for(const [width,height] of [[360,320],[1100,550]]){
+    Object.assign(viewport,{width,height});views.length=0;
+    seated('harbor',2090,308,0);
+    game.action(0,'right',true);tick(32);
+    const far=views.at(-1);
+    game.action(0,'right',false);game.action(0,'left',true);tick(86);
+    const back=views.at(-1);
+    assert(back.cam<far.cam-72,'camera follows leftward motion');
+    assert(back.people[0]>back.cam+back.width*.46 && back.people[0]<back.cam+back.width*.83);
+    releaseOnly();
+    const s=game.snapshot();s.coop=true;
+    s.players.push({...structuredClone(s.players[0]),hero:'finn',area:'train',x:1340,y:286,checkpoint:{x:1340,y:287}});
+    game.start({save:s});game.action(1,'left',true);tick(25);
+    for(const v of views.slice(-2)){
+      assert.equal(v.people.length,1);
+      assert(v.people[0]>v.cam+v.width*.12 && v.people[0]<v.cam+v.width*.88,'each split view frames its own runner');
+    }
+    game.action(1,'left',false);
+    Object.assign(viewport,{width:0,height:0});
+  }
 });
 test('Opening a pause or loading a save discards the reserved takeoff', () => {
   runToNextDeck();

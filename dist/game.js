@@ -275,6 +275,7 @@
       discoveries: { ...state.discoveries },
       milestones: { ...state.milestones },
       boss: { ...state.boss, ghost: undefined, attemptGhost: undefined },
+      rivalActive: state.boss.active || (panel?.kind === 'hardwareConsole' && panel.index === 3),
       objective: objective(state.players[0]),
       split: separated,
       notice: clock < noteEnd ? note : '',
@@ -491,7 +492,7 @@
     milestoneFlashes.clear();
     clearInput();
     for (const p of state.players) {
-      p.face = 1;
+      p.face = p.face === -1 ? -1 : 1;
       if (prior && !prior.forwardCourse) restoreForwardApproach(p);
       p.camera = Math.max(0, p.x - 240);
     }
@@ -2113,9 +2114,11 @@
           return solid(q) && Math.abs(at.y - mark.y) < 3 && mark.x >= at.x && mark.x <= at.x + q.w;
         });
         const surface = runway && deck(runway, clock);
-        p.x = runway && surface.x + runway.w - mark.x < 70
-          ? Math.max(surface.x + 12, surface.x + runway.w - 98) : mark.x;
-        p.face = 1;
+        p.x = mark.x;
+        if (runway) {
+          const edge = p.face < 0 ? surface.x : surface.x + runway.w;
+          if (Math.abs(mark.x - edge) < 70) p.x = edge - p.face * Math.min(98, runway.w / 2);
+        }
         p.y = p.checkpoint.y - 10;
         p.vx = p.vy = 0;
         p.blink = 0.7;
@@ -2139,8 +2142,7 @@
       }
     }
     const h = held[i],
-      braking = !!h.left,
-      dir = h.right && !braking ? 1 : 0,
+      dir = Number(!!h.right) - Number(!!h.left),
       wasGround = p.ground !== null;
     const startY = p.y, previousGround=p.ground;
     const gait = p.footwork;
@@ -2166,15 +2168,15 @@
     const speed = p.burst ? 534 : 326;
     // On deck vx is the runner's speed relative to the surface. In flight it
     // is world velocity. Boots steer more weakly without a surface to push on.
-    const targetVX = wasGround ? dir * speed : dir ? p.supportVX + dir * speed : p.supportVX;
-    const stopping = wasGround && braking;
-    if (stopping && !gait.pivot && p.vx>=155) {
+    const targetVX = dir * speed + (wasGround ? 0 : p.supportVX);
+    const reversing = dir * (wasGround ? p.vx : p.vx - p.supportVX) < 0;
+    if (wasGround && reversing && !gait.pivot && Math.abs(p.vx) >= 155) {
       gait.pivot = 0.16;
       sfx('pivot', i, {surface:w.ps[p.ground]?.type});
     }
-    const acceleration = wasGround ? (stopping ? 2480 : dir ? 1660 : 2150) : braking ? 1250 : dir ? 1000 : 525;
+    const acceleration = wasGround ? (reversing ? 2480 : dir ? 1660 : 2150) : reversing ? 1250 : dir ? 1000 : 525;
     p.vx = moveTo(p.vx, targetVX, acceleration * dt);
-    p.face = 1;
+    if (dir) p.face = dir;
     const approach = wasGround ? null : approachingSpring(p,w,dir);
     p.springReady = wasGround ? clock<=gait.until && p.ground===gait.landingPad : !!approach;
     p.springTarget = p.springReady && wasGround ? {deck:p.ground,x:p.x,y:p.y} : approach;
@@ -2223,7 +2225,7 @@
     const goal = routeGuide(p, w);
     const end = goal && goal.x >= oldX - 10 ? Math.min(w.end, goal.x + 8) : w.end;
     p.x = clamp(p.x + (p.vx - (tookOff ? p.supportVX : 0)) * dt, 0, Math.max(oldX, end));
-    if (p.x >= end && p.vx > 0) p.vx = 0;
+    if ((p.x >= end && p.vx > 0) || (p.x === 0 && p.vx < 0)) p.vx = 0;
     runnerVelocity[i] = (p.x - oldX) / dt;
     let lift = 0;
     if (p.area === 'thermal' && !wasGround) {
@@ -4043,14 +4045,17 @@
       const minX = Math.min(...group.map((q) => q.x)),
         maxX = Math.max(...group.map((q) => q.x));
       const middle = (minX + maxX) / 2;
-      const look = width * 0.065;
-      const target = clamp(middle - width * 0.43 + look, 0, Math.max(0, w.end - width + 15));
+      const facing = group.reduce((sum, q) => sum + q.face, 0) / group.length;
+      const room = Math.max(0, width * 0.34 - (maxX - minX) / 2);
+      const look = facing * Math.min(width * (settings.reducedMotion ? 0.055 : 0.12), room);
+      const target = clamp(middle - width / 2 + look, 0, Math.max(0, w.end - width + 15));
       let cam = separated ? p.camera : sharedCamera;
       if (!Number.isFinite(cam) || Math.abs(cam - target) > width * 0.83) cam = target;
-      else if (target > cam || minX < cam + width * 0.16) {
-        // Let a moving deck rock under the courier without rocking the whole view.
-        // A respawn or a co-op rejoin can still bring the camera back to the crew.
-        cam = mix(cam, target, 1 - Math.exp(-Math.max(0, dt) * (settings.reducedMotion ? 14 : 7)));
+      else {
+        // A small dead zone absorbs deck motion and gives both directions equal lead.
+        const band = Math.min(14, width * 0.025);
+        const edge = clamp(cam, target - band, target + band);
+        cam = mix(cam, edge, 1 - Math.exp(-Math.max(0, dt) * (settings.reducedMotion ? 14 : 7)));
       }
       if (separated) p.camera = cam;
       else {
