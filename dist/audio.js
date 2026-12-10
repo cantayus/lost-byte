@@ -2,21 +2,21 @@
   'use strict';
 
   const levels = { music: 0.65, effects: 0.8, lowMix: false, muted: true, characterSounds:true };
-  // The 156-bar game edit runs at 154 BPM. Scene entries land on a downbeat.
-  const bar = 4 * 60 / 154;
-  const passages = { title: 0, play: 12 * bar, boss: 84 * bar, recovery: 0, win: 0 };
   const recording = document.getElementById('courierScore');
-  const course = recording.getAttribute('src');
-  const sources = {title:recording.dataset.menu, play:course, boss:course,
-    recovery:recording.dataset.recovery, win:recording.dataset.cadence};
+  const scores = new Map(Array.from(
+    document.getElementById('atlasPlates').content.querySelectorAll('[data-score]'),
+    plate => [plate.dataset.world, { src:plate.dataset.score, rivalAt:Number(plate.dataset.rivalAt) }],
+  ));
+  const interludes = {title:recording.dataset.menu, recovery:recording.dataset.recovery, win:recording.dataset.cadence};
+  let chapter = 'harbor';
   const decks = [recording, document.createElement('audio')].map(media => {
     media.preload = 'none';
     media.setAttribute('playsinline','');
-    return {media, gain:null, scene:null, offset:null, blocked:false};
+    return {media, gain:null, track:null, offset:null, blocked:false};
   });
   let target = decks[1], live = null, primed = false;
-  let exploreTime = passages.play, bossTime = passages.boss;
-  const validScenes = new Set([...Object.keys(passages), 'pause']);
+  let exploreTime = 0, bossTime = scores.get(chapter).rivalAt;
+  const validScenes = new Set([...Object.keys(interludes), 'play', 'boss', 'pause']);
   const cues = new Map();
   const turboPlayers = new Set();
   const voices = new Map();
@@ -97,16 +97,16 @@
     deck.offset = null;
   }
 
-  function prepare(deck, name, offset) {
-    const media = deck.media;
-    deck.scene = name;
+  function prepare(deck, name, track, offset) {
+    const media = deck.media, source = interludes[name] || scores.get(chapter).src;
+    deck.track = track;
     deck.offset = offset;
     deck.blocked = false;
     media.loop = name !== 'win';
     media.playbackRate = 1;
-    if (media.getAttribute('src') !== sources[name]) {
+    if (media.getAttribute('src') !== source) {
       media.pause();
-      media.src = sources[name];
+      media.src = source;
     } else seek(deck);
   }
 
@@ -154,6 +154,9 @@
       if (fromGesture && !primed && audible()) {
         primed = true;
         const standby = decks.find(deck => deck !== target);
+        // The campus file is already cached. Unlock the second player without
+        // downloading a chapter that the visitor may never select.
+        if (!standby.media.getAttribute('src')) prepare(standby, 'title', 'standby', 0);
         standby.media.play().then(() => {
           if (standby !== target && standby !== live) standby.media.pause();
         }).catch(error => { if (error.name === 'NotAllowedError') primed = false; });
@@ -165,36 +168,43 @@
     } catch { return false; }
   }
 
-  function scene(name) {
-    if (!validScenes.has(name) || name === current) return;
-    if (name !== 'play' && name !== 'boss') stopWind();
+  function scene(name, chapterId = chapter) {
+    if (!validScenes.has(name)) return;
+    const isCourse = name === 'play' || name === 'boss';
+    const changedChapter = isCourse && scores.has(chapterId) && chapterId !== chapter;
+    if (name === current && !changedChapter) return;
+    if (!isCourse) stopWind();
     const previous = current === 'pause' ? lastScene : current;
     current = name;
     if (name === 'pause') {
       lastScene = previous;
-    } else if (name !== previous) {
+    } else if (changedChapter || name !== previous) {
       const position = target.offset ?? target.media.currentTime;
       if (previous === 'play') exploreTime = position;
       if (previous === 'boss' && name === 'recovery') bossTime = position;
-      if (name === 'recovery' || name === 'title') turboPlayers.clear();
+      if (changedChapter) chapter = chapterId;
+      if (name === 'title' || changedChapter) {
+        exploreTime = 0;
+        bossTime = scores.get(chapter).rivalAt;
+      }
+      if (name === 'recovery' || name === 'title' || changedChapter) turboPlayers.clear();
       if (name === 'title') {
         era = 'later';
         voices.clear();
-        exploreTime = passages.play;
-        bossTime = passages.boss;
       }
-      const offset = name === 'play' ? exploreTime :
-        name === 'boss' && previous === 'recovery' ? bossTime : passages[name];
-      if (live?.scene === name) {
+      const track = isCourse ? chapter + '/' + name : name;
+      const rivalAt = previous === 'recovery' ? bossTime : scores.get(chapter).rivalAt;
+      const offset = name === 'play' ? exploreTime : name === 'boss' ? rivalAt : 0;
+      if (live?.track === track) {
         // A fast retry can arrive while the recovery track is still loading.
         if (target !== live) target.media.pause();
         target = live;
       } else {
-        const incoming = decks.find(deck => deck !== live && deck.scene === name) ||
+        const incoming = decks.find(deck => deck !== live && deck.track === track) ||
           decks.find(deck => deck !== live && deck !== target) || target;
         if (incoming !== target && target !== live) target.media.pause();
-        if (incoming.gain && incoming.scene !== name) ramp(incoming.gain.gain, 0, ctx.currentTime, 0);
-        prepare(incoming, name, offset);
+        if (incoming.gain && incoming.track !== track) ramp(incoming.gain.gain, 0, ctx.currentTime, 0);
+        prepare(incoming, name, track, offset);
         target = incoming;
       }
       target.media.playbackRate = 1;
@@ -207,8 +217,7 @@
     deck.media.addEventListener('playing', () => blend(deck));
     deck.media.addEventListener('seeked', () => blend(deck));
   }
-  prepare(decks[0], 'play', passages.play);
-  prepare(target, 'title', 0);
+  prepare(target, 'title', 'title', 0);
 
   function configure(options = {}) {
     for (const key of ['music', 'effects']) {

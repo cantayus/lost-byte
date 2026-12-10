@@ -422,8 +422,8 @@
       head('Controls') +
       '<table class="key-table"><thead><tr><th>Action</th><th>Solo</th><th>Co-op P1 / P2</th></tr></thead><tbody>' +
       [
-        ['Run right', 'D or →', 'D · →'],
-        ['Brake', 'A or ←', 'A · ←'],
+        ['Move left', 'A or ←', 'A · ←'],
+        ['Move right', 'D or →', 'D · →'],
         ['Jump', 'Space, W or ↑', 'W · ↑'],
         ['Use / enter', 'E or ↓', 'E · Enter'],
         ['Turbo', 'Shift', 'F · Right Shift'],
@@ -434,7 +434,7 @@
         .map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>')
         .join('') +
       '</tbody></table><details class="controls-more"><summary>Movement and recovery</summary><p>Hold Jump to go higher. Outside the harbor, jump again for a boot boost.</p><p><b>Spring step.</b> Run, then press Jump as your boots land.</p><p>Stand still to wave with Signal.</p><p>Falls cost a charge. Clear a chapter to recharge.</p></details>'+
-      '<details class="controls-more"><summary>Gamepads and touch</summary><p>Stick or D-pad right to run, left to brake. A jumps, X uses, B boosts. Touch supports solo play.</p></details><div class="action-row">' +
+      '<details class="controls-more"><summary>Gamepads and touch</summary><p>Move with the stick or D-pad. A jumps, X uses, B boosts. In solo touch play, hold either arrow to move.</p></details><div class="action-row">' +
       btn('Done', 'back', true) +
       btn('Hardware manual', 'guide') + btn('Peripheral bench','peripherals') +
       '</div>'
@@ -488,7 +488,8 @@
         '<section class="maker-card"><p class="maker-role">Created by</p>' +
         '<h3>Cantay Caliskan</h3><a class="maker-link" href="https://www.cantaycaliskan.net/" target="_blank" rel="noopener">cantaycaliskan.net</a>' +
         '<svg viewBox="0 0 96 52" class="maker-rail" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><path d="M4 8h28l29 19h28M4 27h85M4 45h27l30-18"/></g><g fill="currentColor"><rect x="1" y="4" width="8" height="8"/><rect x="1" y="22" width="9" height="9"/><rect x="1" y="41" width="8" height="8"/><rect x="80" y="20" width="13" height="14"/></g></svg></section>' +
-        '<p class="credit-license"><a href="https://opengameart.org/content/spectacle-carousel" target="_blank" rel="noopener">“Spectacle Carousel” by 3xBlast</a>. Game and trailer edits under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>' +
+        '<p class="credit-license">Original chapter scores feature <a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">Versilian Studios instruments</a> (CC0).</p>' +
+        '<p class="credit-license">Campus, recovery, victory and trailer music adapted from <a href="https://opengameart.org/content/spectacle-carousel" target="_blank" rel="noopener">“Spectacle Carousel” by 3xBlast</a> under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>' +
         '<p class="credit-license"><a href="assets/atkinson-license.txt" target="_blank" rel="noopener">Typeface license</a></p>' +
         '<div class="action-row">' +
         btn('Done', 'back', true) +
@@ -657,10 +658,10 @@
   function updateControls() {
     $('touchDeck').hidden = !inGame || coop || !isCoarse();
     $('keyGuide').textContent = coop
-      ? 'P1: D run, A brake, W jump, E use　 P2: →, ←, ↑, Enter'
+      ? 'P1 A/D move, W jump, E use　 P2 ←/→ move, ↑ jump, Enter use'
       : isCoarse()
         ? ''
-        : '→ Run　 ← Brake　 Space Jump　 E Use';
+        : '← → Move　 Space Jump　 E Use';
   }
   function startGame(saveData = null) {
     if (!window.Harbor) return;
@@ -686,8 +687,8 @@
     updateMenuPortrait(currentLooks(saveData?.players));
     write('hero', hero);
     updateControls();
-    audio('scene', 'play');
-    window.Harbor.start({ hero, outfits: looks, coop, settings, save: saveData, chapter:saveData?.chapter || (saveData ? 'harbor' : startChapter) });
+    const chapter = saveData?.chapter || (saveData ? 'harbor' : startChapter);
+    window.Harbor.start({ hero, outfits: looks, coop, settings, save: saveData, chapter });
     if (!dialog.open) $('playfield').focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
@@ -704,7 +705,7 @@
     close();
     countChapterTime(true);
     window.Harbor.resume();
-    audio('scene', latest?.boss?.active ? 'boss' : 'play');
+    audio('scene', latest?.rivalActive ? 'boss' : 'play', latest?.chapter);
   }
   function home() {
     countChapterTime(false);
@@ -892,13 +893,17 @@
   $('campusWardrobe').addEventListener('click', () => audio('fx','campusFriend',{device:'pair',pan:-.22}));
   for (const b of document.querySelectorAll('[data-act]')) {
     const act = b.dataset.act;
+    const touches = new Set();
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
+      touches.add(e.pointerId);
       window.Harbor.action(0, act, true);
     });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
-      b.addEventListener(ev, () => window.Harbor.action(0, act, false));
+      b.addEventListener(ev, (e) => {
+        if (touches.delete(e.pointerId) && !touches.size) window.Harbor.action(0, act, false);
+      });
   }
   window.addEventListener('harbor:save', (e) => save(e.detail));
   window.addEventListener('harbor:milestone', ({detail}) => {
@@ -923,7 +928,7 @@
       $('signalCells').innerHTML=Array.from({length:total},(_,i)=>'<i class="'+(i<remaining?'charged':'spent')+'"></i>').join('');
       meter.setAttribute('aria-label',(d.coop?'Crew signal':'Signal')+' integrity, '+remaining+' of '+total+' charges');
     }
-    const wasBoss = latest?.boss?.active;
+    const scoreChanged = !latest || latest.chapter !== d.chapter || latest.rivalActive !== d.rivalActive;
     latest = d;
     const separate = d.players.some((other) => other.area !== p.area);
     const district = !separate && window.HarborDistricts?.has(p.area);
@@ -973,7 +978,8 @@
       lastRead = objective;
       speak(objective);
     }
-    if (wasBoss !== d.boss?.active && !dialog.open) audio('scene', d.boss?.active ? 'boss' : 'play');
+    if (scoreChanged && !dialog.open && !d.loss && !d.pendingChallenge)
+      audio('scene', d.rivalActive ? 'boss' : 'play', d.chapter);
   });
   window.addEventListener('harbor:sfx', (e) => {
     if (inGame && ['anchor', 'portal'].includes(e.detail.type) && !settings.reducedMotion) {
