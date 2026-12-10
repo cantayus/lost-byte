@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6eed9">
-    <title>Lost Byte · Game and trailer credits</title>
+    <title>Lost Byte · Credits</title>
+    <link rel="license" type="text/plain" href="assets/third-party-notices.txt" />
     <link rel="icon" href="assets/emblem.svg">
     <style>
       @font-face { font-family: Atkinson; src: url(assets/atkinson-regular.woff); font-weight: 400; font-display: swap; }
@@ -13,27 +14,20 @@
       body { margin: 0; background: #f6eed9; color: #283e37; font: 1.1rem/1.5 Atkinson, system-ui, sans-serif; }
       main { max-width: 37rem; margin: 5vh auto; padding: 1.5rem clamp(1.3rem, 6vw, 3rem) 2.5rem; }
       header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 2px solid #c2b99a; padding-bottom: .8rem; }
-      header img { width: min(8rem, 37%); height: auto; }
+      header a { display: block; width: min(8rem, 37%); }
+      header img { display: block; width: 100%; height: auto; }
       canvas { width: min(10rem, 46%); height: auto; }
-      h1 { font-size: clamp(1.85rem, 7vw, 2.6rem); line-height: 1.05; margin: 1.3rem 0 1.7rem; }
-      h2 { font-size: 1.3rem; margin: 1.2rem 0 .2rem; }
+      h1 { font-size: clamp(1.15rem, 6.1vw, 2.3rem); line-height: 1.05; margin: 1.3rem 0 1.7rem; }
       p { margin: .35rem 0; }
       a { color: #205b4b; text-underline-offset: .17em; }
-      .play { display: inline-block; margin-top: 1.8rem; padding: .65rem 1.25rem; background: #274d40; color: #fff9e9; border-radius: .7rem; font-weight: bold; text-decoration: none; }
       a:focus-visible { outline: 3px solid #a24520; outline-offset: 3px; }
     </style>
   </head>
   <body>
     <main>
-      <header><img src="assets/wordmark.svg" alt="Lost Byte"><canvas width="512" height="288" role="img" aria-label="Nova and Finn"></canvas></header>
-      <h1>Game and trailer credits</h1>
-      <h2>Created by Cantay Caliskan</h2>
+      <header><a href="index.html" aria-label="Lost Byte home"><img src="assets/wordmark.svg" alt=""></a><canvas width="512" height="288" role="img" aria-label="Nova and Finn"></canvas></header>
+      <h1>Created by Cantay Caliskan</h1>
       <p><a href="https://www.cantaycaliskan.net/">cantaycaliskan.net</a></p>
-      <h2>Chapter music</h2>
-      <p>Each of the ten hardware worlds and six Harbor courses has an original score. The trailer rearranges the campus and chapter melodies. The arrangements include upright piano, clarinet, flute, harp, cello, marimba and hand percussion recordings from Versilian Studios’ <a href="https://github.com/sgossner/VSCO-2-CE">Chamber Orchestra Community Edition</a>, released under <a rel="license" href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</p>
-      <h2>Campus, recovery and victory</h2>
-      <p>These cues adapt <a href="https://opengameart.org/content/spectacle-carousel">“Spectacle Carousel”</a> by 3xBlast. The campus pairs a new harp melody with guitar strums from the recording. The recovery theme builds a new phrase from notes in the recording. The victory edit adjusts timing, tone and level. Used under <a rel="license" href="https://creativecommons.org/licenses/by/3.0/">Creative Commons Attribution 3.0</a>.</p>
-      <a class="play" href="./">Play Lost Byte</a> <a class="play" href="lost-byte-gameplay-trailer.mp4?v=bf515085d1">Watch the trailer</a>
     </main>
     <script src="hero-art.js"></script>
     <script src="menu-couriers.js"></script>

@@ -17,7 +17,7 @@ def export(destination):
         return f"data:{mime};base64,{encoded}"
 
     def inline_stylesheet(match):
-        css = (dist / match[1]).read_text()
+        css = (dist / match[1].partition("?")[0]).read_text()
         css = re.sub(
             r"url\((?:['\"])?(assets/[^'\")]+)(?:['\"])?\)",
             lambda url: "url(" + asset_url(url[1]) + ")",
@@ -26,7 +26,7 @@ def export(destination):
         return "<style>\n" + css + "\n</style>"
 
     def inline_script(relative):
-        code = (dist / relative).read_text()
+        code = (dist / relative.partition("?")[0]).read_text()
         # A bundled license remains available when the browser has no network.
         for file in (dist / "assets").glob("*.txt"):
             path = "assets/" + file.name

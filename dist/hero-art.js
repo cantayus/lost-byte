@@ -194,7 +194,9 @@
 
   function arm(g, p, shoulder, elbow, wrist, near, hero, garment, handPose) {
     const nova = hero === 'nova';
-    const sleeve = garment === 'scope' ? (near ? (nova ? '#53878a' : '#70847b') : '#435e60')
+    const dyed = p !== (nova ? palette.nova : palette.finn);
+    const sleeve = dyed ? (near ? p.jacket : p.fold)
+      : garment === 'scope' ? (near ? (nova ? '#53878a' : '#70847b') : '#435e60')
       : garment === 'ribbon' ? (near ? (nova ? '#9b6a83' : '#80839c') : '#625a70')
       : nova ? (near ? p.jacket : p.fold) : (near ? p.top : darkTeal);
     const upperTurn = Math.atan2(elbow[1] - shoulder[1], elbow[0] - shoulder[0]) - Math.PI / 2;
@@ -260,9 +262,10 @@
   function alternativeJacket(g, p, hero, style) {
     const nova = hero === 'nova',
       scope = style === 'scope';
-    const base = scope ? (nova ? '#42747a' : '#586e69') : nova ? '#88566f' : '#6e708d',
-      shade = scope ? '#35555d' : '#534d66',
-      edge = scope ? '#9dbbae' : '#c7acc0';
+    const dyed = p !== (nova ? palette.nova : palette.finn);
+    const base = dyed ? p.jacket : scope ? (nova ? '#42747a' : '#586e69') : nova ? '#88566f' : '#6e708d',
+      shade = dyed ? p.fold : scope ? '#35555d' : '#534d66',
+      edge = dyed ? p.edge : scope ? '#9dbbae' : '#c7acc0';
     if (scope) {
       // Waxed scope coat, high storm collar and a split, flared hem.
       path(
@@ -307,26 +310,26 @@
       path(g, 'M-18 64 L-8 70 M13 74 L21 68', null, edge, 2.1);
     }
   }
-  function backpack(g, p, nova, kind, bob, turn, blink) {
+  function backpack(g, dye, nova, kind, bob, turn, blink) {
     g.save();
     g.translate(kind === 'cassette' ? -46 : -44, 72 + bob);
     g.rotate(turn);
-    const body = nova ? '#72988b' : '#b98462',
-      shaded = nova ? '#446c68' : '#8a6354';
+    const body = dye?.jacket || (nova ? '#72988b' : '#b98462'),
+      shaded = dye?.fold || (nova ? '#446c68' : '#8a6354');
     path(g, 'M-7 -17 Q-5 -28 5 -27 Q12 -27 13 -20', null, ink, 4.6);
     path(g, 'M-7 -17 Q-4 -25 5 -25 Q11 -25 12 -20', null, copper, 2.0);
     if (kind === 'floppy') {
       path(
         g,
         'M-18 -20 H9 L17 -12 V20 Q17 24 13 25 H-18 Q-22 24 -22 20 V-16Q-22 -20 -18 -20Z',
-        '#52677a',
+        dye?.jacket || '#52677a',
         ink,
         2.2,
       );
       path(g, 'M-14 -20 H8 L14 -14 V-1 H-14Z', '#adc4bc', ink, 1.1);
       path(g, 'M-1 -18 H5 V-4 H-1Z', shaded, ink, 1);
       path(g, 'M-17 4 H11 V21 H-17Z', '#efe2bf', ink, 1.1);
-      path(g, 'M-15 6 H9 V9 H-15Z', '#b87862');
+      path(g, 'M-15 6 H9 V9 H-15Z', dye?.edge || '#b87862');
       path(g, 'M-13 12 H4 M-13 15 H0', null, '#6d8380', 1.3);
       g.fillStyle = copper;
       g.fillRect(-19, 18, 2, 4);
@@ -334,7 +337,7 @@
       path(
         g,
         'M-20 -16 Q-24 -15 -24 -9 L-23 19 Q-22 24 -14 25 L12 23 Q17 22 17 16 L16 -11 Q16 -16 10 -18Z',
-        '#ae866d',
+        dye?.jacket || '#ae866d',
         ink,
         2.1,
       );
@@ -344,7 +347,7 @@
         oval(g, x, 0, 4.8, 4.8, paper, ink, 0.9);
         oval(g, x, 0, 2.1, 2.1, shaded, ink, 0.7);
       }
-      path(g, 'M-16 21 L-12 14 H7 L12 21Z', '#8e7060', ink, 1.0);
+      path(g, 'M-16 21 L-12 14 H7 L12 21Z', dye?.fold || '#8e7060', ink, 1.0);
       for (const x of [-15, 10]) oval(g, x, 18, 1.2, 1.2, paper);
     } else {
       // A soft probe tip on a sprung lead keeps bouncing after the case changes direction.
@@ -452,22 +455,22 @@
     for (const [n, c] of stops) gradient.addColorStop(n, c);
     return gradient;
   }
-  function mascotFrames(g, nova, style) {
+  function mascotFrames(g, nova, style, dye) {
     g.save();
     g.translate(322, 158);
     g.rotate(-0.24);
-    const wire = nova ? '#caa482' : '#b5aa83';
+    const wire = dye?.jacket || (nova ? '#caa482' : '#b5aa83');
     if (style === 'visor') {
       path(
         g,
         'M-57 -25 Q-35 -33 2 -31 Q37 -32 60 -20 L58 -3 Q55 16 41 20 L23 21 Q12 19 7 10 Q-2 21 -14 24 Q-37 28 -48 15 Q-56 7 -57 -25Z',
-        'rgba(139,197,196,.17)',
-        '#61988d',
+        dye ? dye.jacket+'30' : 'rgba(139,197,196,.17)',
+        dye?.jacket || '#61988d',
         3.3,
       );
-      path(g, 'M-55 -25 Q-23 -35 1 -31 Q32 -32 58 -20', null, '#e5debd', 3.6);
+      path(g, 'M-55 -25 Q-23 -35 1 -31 Q32 -32 58 -20', null, dye?.edge || '#e5debd', 3.6);
       path(g, 'M-48 -5 V5 L-39 14 H-30 M43 12 L49 7', null, '#bacab9', 2.1);
-      path(g, 'M50 -17 L68 -14 68 -5 53 -5Z', '#57716d', ink, 1.9);
+      path(g, 'M50 -17 L68 -14 68 -5 53 -5Z', dye?.fold || '#57716d', ink, 1.9);
       oval(g, 61, -10, 2.3, 2.3, copper);
     } else {
       for (const x of [-29, 26]) {
@@ -478,20 +481,20 @@
             g,
             'M-21 -13 L-11 -22 12 -21 22 -12 22 9 12 19 -10 20 -21 10Z',
             'rgba(195,218,193,.045)',
-            '#a9b7a3',
-            3.5,
+            dye?.jacket || '#a9b7a3',
+            dye ? 4.3 : 3.5,
           );
-          path(g, 'M-19 -14 L-10 -20 0 -20 M14 17 L19 12', null, copper, 2.1);
+          path(g, 'M-19 -14 L-10 -20 0 -20 M14 17 L19 12', null, dye?.edge || copper, 2.1);
         } else {
-          oval(g, 0, 0, 22.2, 22.7, null, '#435f55', 3.4);
-          oval(g, 0, 0, 22.1, 22.4, null, wire, 1.8);
-          path(g, 'M-17 -12 Q-12 -19 -5 -20', null, '#f7e6bd', 2);
+          oval(g, 0, 0, 22.2, 22.7, null, dye?.fold || '#435f55', dye ? 5 : 3.4);
+          oval(g, 0, 0, 22.1, 22.4, null, wire, dye ? 3.1 : 1.8);
+          path(g, 'M-17 -12 Q-12 -19 -5 -20', null, dye?.edge || '#f7e6bd', 2);
         }
         g.restore();
       }
-      path(g, 'M-7 -6 Q-1 -12 4 -7 M47 -4 L65 -9', null, style === 'logic' ? '#d4ab7d' : wire, 2.7);
+      path(g, 'M-7 -6 Q-1 -12 4 -7 M47 -4 L65 -9', null, style === 'logic' && !dye ? '#d4ab7d' : wire, 2.7);
       if (style === 'logic') {
-        path(g, 'M49 -12 L62 -13 68 -8 62 -1 51 -2Z', copper, ink, 1.5);
+        path(g, 'M49 -12 L62 -13 68 -8 62 -1 51 -2Z', dye?.jacket || copper, ink, 1.5);
         path(g, 'M54 -9 H60 M54 -5 H60', null, paper, 1.4);
       }
     }
@@ -545,7 +548,7 @@
     path(g, 'M-6 12 Q1 16 7 10.5', null, '#afc99c', 1.35);
     g.restore();
   }
-  function head(g, nova, blink, face, eyewear, spring, portrait) {
+  function head(g, nova, blink, face, eyewear, spring, portrait, frameDye) {
     g.save();
     // The title drawing's original coordinate plane is mirrored toward travel.
     // Eyes, faceplate, shell and pins keep their positions as the head pivots.
@@ -713,7 +716,7 @@
         3.9,
       );
     }
-    mascotFrames(g, nova, eyewear);
+    mascotFrames(g, nova, eyewear, frameDye);
     for (const [x, y] of [
       [259, 112],
       [393, 224],
@@ -862,8 +865,9 @@
   function figure(g, o, portrait = false) {
     const appearance = o.appearance || {};
     const animation = o.reducedMotion ? 0 : 1;
-    const nova = o.hero !== 'finn',
-      p = nova ? palette.nova : palette.finn;
+    const nova = o.hero !== 'finn';
+    const dyes = window.DriftModel?.dyes;
+    const p = dyes?.[appearance.jacketColor] || (nova ? palette.nova : palette.finn);
     const run = o.pose === 'run',
       jump = o.pose === 'jump',
       vy = o.vy || 0;
@@ -999,7 +1003,7 @@
     const botBlink = animation && (time + 1.1) % 4.4 > 4.12 ? 0.28 : 1;
     backpack(
       g,
-      p,
+      dyes?.[appearance.packColor],
       nova,
       appearance.pack,
       jiggle - impact * 2,
@@ -1119,7 +1123,7 @@
     const antennaTurn =
       animation *
       (run ? Math.sin(stride * Math.PI * 4 - 0.6) * 0.14 + brake * 0.34 : jump ? inAir(-0.22, 0.08, 0.20) - launch * 0.1 : impact * 0.25);
-    head(g, nova, blink, face, appearance.glasses, antennaTurn, portrait);
+    head(g, nova, blink, face, appearance.glasses, antennaTurn, portrait, dyes?.[appearance.glassesColor]);
     g.restore();
     if (armInFront)
       arm(

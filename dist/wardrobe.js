@@ -1,8 +1,9 @@
 /* The fitting room draws the same rig, clothes and poses used on the platforms. */
 (() => {
   'use strict';
-  const {clothing, outfit} = window.DriftModel;
+  const {clothing, dyes, outfit} = window.DriftModel;
   const slots = {jacket:'Jackets', glasses:'Glasses', pack:'Packs'};
+  const colorLabels = {jacket:'Jacket color', glasses:'Glasses color', pack:'Pack color'};
   const tips = {
     workshop:'A probe pocket and circuit badge.',
     scope:'Oscilloscope traces line the hem.',
@@ -41,6 +42,10 @@
       '<div class="fit-controls"><div class="fit-heroes" role="group" aria-label="Technician">'+group('person','nova','Nova')+group('person','finn','Finn')+'</div>'+
       '<div class="fit-tabs" role="group" aria-label="Clothing type">'+Object.entries(slots).map(([key,label])=>group('slot',key,label)).join('')+'</div>'+
       '<div class="fit-options" role="group"></div><p class="fit-note"></p></div></div>'+
+      '<fieldset class="fit-colors"><legend><span class="fit-color-slot"></span> <span class="fit-color-name"></span></legend>'+
+      '<div class="fit-swatches">'+[['original',{label:'Original'}],...Object.entries(dyes)].map(([key,dye])=>
+        '<button type="button" data-color="'+key+'" aria-label="'+dye.label+'" title="'+dye.label+'" aria-pressed="false">'+
+        '<span aria-hidden="true"'+(dye.jacket?' style="--fabric:'+dye.jacket+'"':'')+'></span></button>').join('')+'</div></fieldset>'+
       '<div class="action-row"><button type="button" class="action-btn primary" id="fitApply">Wear outfit</button><button type="button" class="action-btn subtle" data-ui="back">Cancel</button></div>';
     const canvas = root.querySelector('canvas');
     const ctx = canvas.getContext('2d');
@@ -85,13 +90,19 @@
     }
     function refresh() {
       const who=hero(), look=outfits[who];
-      const choices={player:String(player),person:who,slot,item:look[slot]};
+      const color = look[slot+'Color'];
+      const choices={player:String(player),person:who,slot,item:look[slot],color:color || 'original'};
       for(const [key,val] of Object.entries(choices)) {
         for (const button of root.querySelectorAll('[data-'+key+']')) {
           button.setAttribute('aria-pressed', String(button.dataset[key]===val));
         }
       }
-      canvas.setAttribute('aria-label',names[who]+' wearing '+Object.entries(look).map(([s,k])=>clothing[s][k]).join(', '));
+      root.querySelector('.fit-color-slot').textContent=colorLabels[slot];
+      root.querySelector('.fit-color-name').textContent=dyes[color]?.label || 'Original';
+      canvas.setAttribute('aria-label',names[who]+' wearing '+Object.keys(slots).map(s=>{
+        const shade=dyes[look[s+'Color']];
+        return clothing[s][look[s]]+(shade?' in '+shade.label:'');
+      }).join(', '));
       root.querySelector('.fit-note').textContent=tips[look[slot]];
       runButton.setAttribute('aria-pressed',String(running));
       runButton.textContent=running?'Stand still':'Try a run';
@@ -115,6 +126,12 @@
       else if (d.slot && slot!==d.slot) { slot=d.slot; items(); }
       else if (d.item) {
         outfits[hero()][slot]=d.item;
+        onPreview?.(outfits);
+      }
+      else if (d.color) {
+        const key=slot+'Color';
+        if (d.color==='original') delete outfits[hero()][key];
+        else outfits[hero()][key]=d.color;
         onPreview?.(outfits);
       }
       refresh();
